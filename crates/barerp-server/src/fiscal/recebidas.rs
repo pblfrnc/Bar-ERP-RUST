@@ -58,6 +58,12 @@ fn itens_json(n: &NfeXml, padrao_nome: Option<&str>, padrao_unidade: &str) -> Ve
                 "ncm": it.ncm.clone().unwrap_or_default(),
                 "cfop": it.cfop.clone().unwrap_or_default(),
                 "unit": if it.unidade.is_empty() { padrao_unidade.to_string() } else { it.unidade.clone() },
+                // Impostos do fornecedor para o motor fiscal (CEST, origem, CST/CSOSN, ICMS-ST, PIS)
+                "cest": it.cest,
+                "origem": it.origem,
+                "icms": it.icms,
+                "temValorSt": it.tem_valor_st,
+                "pisCst": it.pis_cst,
             })
         })
         .collect()

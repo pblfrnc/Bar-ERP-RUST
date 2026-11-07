@@ -14,6 +14,8 @@ import { NotasPendentes } from "fiscal_pendentes.slint";
 import { EmissorNfce } from "fiscal_nfce.slint";
 import { EmissaoNfe } from "fiscal_nfe.slint";
 import { ImportarNota } from "fiscal_importar.slint";
+import { TributacaoStore, TrGrupo, TrProduto, SaneamentoFiscal, GruposTributarios } from "fiscal_tributacao.slint";
+export { TributacaoStore, TrGrupo, TrProduto }
 
 export { FiscalStore, FxPainel, FxPainelNota, FxPainelRecebida, FxSefaz, FxNota, FxNotaAchada, FxValidacao, FxCategoria, FxBackup, FxBip, FxRecebida, FxPendente, FxConfirma, FxProdutoBusca, FxItemNfce, FxVendaOk, FxNcmPedido, FxNfeOk, FxItemImport, FxQueda, FxProdutoAchado }
 
@@ -37,6 +39,8 @@ export component FiscalAreaPage inherits Rectangle {
             if FiscalStore.tela == "reimprimir-nfce" || FiscalStore.tela == "reimprimir-nfe": ReimprimirNota { }
             if FiscalStore.tela == "cancelar-nfce" || FiscalStore.tela == "cancelar-nfe": CancelarNota { }
             if FiscalStore.tela == "config": ConfiguracoesFiscais { }
+            if FiscalStore.tela == "saneamento": SaneamentoFiscal { }
+            if FiscalStore.tela == "grupos": GruposTributarios { }
         }
     }
 

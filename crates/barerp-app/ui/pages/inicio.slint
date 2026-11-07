@@ -400,6 +400,12 @@ export component InicioAreaPage inherits Rectangle {
                                 }
                                 RibbonSep { }
                                 RibbonGroup {
+                                    title: "ESTOQUE FISCAL";
+                                    RibbonButton { icon: Icons.sparkles; tone: Theme.occupied; label: "Saneamento\nfiscal"; enabled: root.p-fiscal; clicked => { root.action("fiscal:saneamento"); } }
+                                    RibbonButton { icon: HomeIcons.layers; tone: Theme.purple; label: "Grupos\ntributários"; enabled: root.p-fiscal; clicked => { root.action("fiscal:grupos"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
                                     title: "GESTÃO FISCAL";
                                     RibbonButton { icon: Icons.layout-grid; tone: Theme.purple; label: "Painel\nfiscal"; enabled: root.p-fiscal; clicked => { root.action("fiscal:hub"); } }
                                     RibbonButton { icon: HomeIcons.briefcase; tone: Theme.occupied; label: "Painel do\ncontador"; enabled: root.p-fiscal; clicked => { root.action("fiscal:contador"); } }

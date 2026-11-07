@@ -1,0 +1,561 @@
+// Motor fiscal (Módulo Fiscal): Saneamento fiscal do estoque e Grupos tributários.
+// O estado fica no global `TributacaoStore`, ligado em `src/pages/fiscal/tributacao.rs`; as regras ficam em
+// `barerp_core::tributacao` (tipo do item, grupos, códigos da nota, diagnóstico e classificador).
+
+import { Theme } from "../theme.slint";
+import { FiscalStore } from "fiscal_store.slint";
+import { FxCor, FxCores, FxCard, FxBadge, FxLabel, FxButton, FxBotao, FxInput, FxAviso, FxOpcao, FxSheet, FxField, FxHeader, Icon } from "fiscal_ui.slint";
+import { FiscalIcons } from "fiscal_icons.slint";
+import { ComboBox, CheckBox } from "std-widgets.slint";
+
+// Grupo tributário na lista
+export struct TrGrupo {
+    id: string,
+    nome: string,
+    descricao: string,
+    tipo: string,          // "Revenda", "Produção própria"…
+    codigos: string,       // "CFOP 5405 · CSOSN 500 · PIS/COFINS 04"
+    marcas: string,        // "ST · Monofásico · CEST obrigatório"
+    validado: bool,
+    vendavel: bool,
+    produtos: int,
+}
+
+// Produto no Saneamento fiscal
+export struct TrProduto {
+    id: string,
+    nome: string,
+    detalhe: string,       // "Cód. 5003 · Bebidas · R$ 12,00"
+    tipo: string,          // "Revenda" ou "—"
+    grupo: string,         // nome do grupo ou "Sem grupo"
+    tem-grupo: bool,
+    fiscal: string,        // "NCM 2203.00.00 · CEST 03.021.00 · origem 0"
+    nota: string,          // "Na nota: CFOP 5405 · CSOSN 500 · PIS/COFINS 04"
+    pendencias: [string],
+    gravidade: int,        // 0 tudo certo, 1 aviso, 2 bloqueia a nota
+    revisado: bool,
+    fonte: string,
+    // Sugestão do classificador (diferente do cadastro atual)
+    sugestao: bool,
+    sug-texto: string,     // "Bebidas frias com ST · origem 2 · CEST 03.021.00"
+    sug-motivos: string,   // motivos em uma linha
+    sug-confianca: int,    // 0 baixa, 1 média, 2 alta
+}
+
+export global TributacaoStore {
+    // ---------- Grupos tributários ----------
+    in property <[TrGrupo]> grupos;
+    in property <int> nao-validados;
+    in property <string> regime;         // "Simples Nacional" ou "Regime normal"
+    // Formulário do grupo (gr-aberto = modal visível; gr-id vazio = novo)
+    in-out property <bool> gr-aberto;
+    in-out property <string> gr-id;
+    in-out property <string> gr-nome;
+    in-out property <string> gr-descricao;
+    in-out property <int> gr-tipo;       // 0 revenda, 1 produção, 2 insumo, 3 uso e consumo
+    in-out property <string> gr-cfop;
+    in-out property <string> gr-csosn;
+    in-out property <string> gr-cst;
+    in-out property <string> gr-aliquota;
+    in-out property <string> gr-pis;
+    in-out property <string> gr-cofins;
+    in-out property <bool> gr-st;
+    in-out property <bool> gr-mono;
+    in-out property <bool> gr-cest;
+    in-out property <bool> gr-validado;
+    in property <int> gr-produtos;
+    in property <string> gr-erro;
+    in property <bool> gr-salvando;
+    callback gr-novo();
+    callback gr-editar(string);
+    callback gr-salvar();
+    callback gr-excluir();
+
+    // ---------- Saneamento fiscal ----------
+    in property <bool> sn-carregando;
+    in property <[TrProduto]> produtos;
+    in-out property <string> sn-busca;
+    // 0 todos, 1 bloqueiam a nota, 2 sem grupo, 3 a revisar, 4 prontos
+    in-out property <int> sn-filtro;
+    in property <int> sn-total;
+    in property <int> sn-bloqueiam;
+    in property <int> sn-sem-grupo;
+    in property <int> sn-revisar;
+    in property <int> sn-prontos;
+    in property <int> sn-altas;          // sugestões de confiança alta prontas para aceitar
+    in property <string> sn-mostrando;   // "Mostrando 200 de 512 — use a busca"
+    in property <string> sn-aviso;
+    in property <bool> sn-aviso-erro;
+    in property <bool> sn-ocupado;
+    callback sn-recarregar();
+    callback sn-filtrar();
+    callback sn-aceitar(string);
+    callback sn-aceitar-altas();
+    callback sn-revisado(string);
+    callback sn-editar(string);
+    callback sn-exportar();
+
+    // Edição fiscal de um produto
+    in-out property <bool> ed-aberto;
+    in property <string> ed-nome;
+    in-out property <int> ed-tipo;
+    in property <[string]> ed-grupos;    // "Sem grupo (regra antiga)" + nomes
+    in-out property <int> ed-grupo;
+    in property <[string]> ed-origens;
+    in-out property <int> ed-origem;
+    in-out property <string> ed-ncm;
+    in-out property <string> ed-cest;
+    in property <string> ed-previa;      // "Na nota: CFOP … · CSOSN … · PIS/COFINS …"
+    in property <[string]> ed-pendencias;
+    in property <string> ed-sugestao;    // texto da sugestão com o motivo ("" = nenhuma)
+    in property <string> ed-erro;
+    callback ed-mudou();
+    callback ed-usar-sugestao();
+    callback ed-salvar();
+}
+
+// ============================================================
+// Peças
+// ============================================================
+
+component Metrica inherits Rectangle {
+    in property <string> rotulo;
+    in property <int> valor;
+    in property <string> legenda;
+    in property <FxCor> cor;
+    in property <bool> ativo;
+    callback clicked;
+    border-radius: 20px;
+    background: Theme.surface;
+    border-width: root.ativo ? 2px : 1px;
+    border-color: root.ativo || t.has-hover ? FxCores.de(root.cor) : Theme.border;
+    height: m.preferred-height;
+    m := VerticalLayout {
+        padding: 16px;
+        spacing: 2px;
+        Text { text: root.rotulo; color: Theme.text-muted; font-size: 12px; font-weight: 900; letter-spacing: 0.5px; overflow: elide; }
+        Text { text: root.valor; color: root.cor == FxCor.neutro ? Theme.text : FxCores.de(root.cor); font-size: 26px; font-weight: 900; }
+        Text { text: root.legenda; color: Theme.text-muted; font-size: 12px; overflow: elide; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Bolinha inherits Rectangle {
+    in property <color> cor;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: root.cor;
+}
+
+component LinhaProduto inherits Rectangle {
+    in property <TrProduto> p;
+    property <color> tom: root.p.gravidade == 2 ? Theme.danger : root.p.gravidade == 1 ? Theme.closing : Theme.available;
+    border-radius: 18px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: root.p.gravidade == 2 ? Theme.danger.with-alpha(0.45) : Theme.border;
+    height: l.preferred-height;
+    l := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    VerticalLayout { alignment: center; Bolinha { cor: root.tom; } }
+                    Text { text: root.p.nome; color: Theme.text; font-size: 16px; font-weight: 900; overflow: elide; vertical-alignment: center; }
+                    if root.p.revisado: FxBadge { text: "REVISADO"; cor: FxCor.verde; }
+                }
+                Text { text: root.p.detalhe; color: Theme.text-muted; font-size: 13px; overflow: elide; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    FxBadge { text: root.p.tipo; cor: FxCor.neutro; }
+                    FxBadge { text: root.p.grupo; cor: root.p.tem-grupo ? FxCor.azul : FxCor.ambar; }
+                }
+                Text { text: root.p.fiscal; color: Theme.text; font-size: 13px; font-family: "Menlo"; overflow: elide; }
+                Text { text: root.p.nota; color: Theme.text-muted; font-size: 13px; overflow: elide; }
+                for pend in root.p.pendencias: HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    VerticalLayout { alignment: center; Bolinha { cor: root.tom; } }
+                    Text { text: pend; color: root.tom; font-size: 13px; font-weight: 600; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+                if root.p.fonte != "": Text { text: "Dados fiscais: " + root.p.fonte; color: Theme.text-muted; font-size: 12px; overflow: elide; }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                FxButton { text: "Editar"; icone: FiscalIcons.settings; clicked => { TributacaoStore.sn-editar(root.p.id); } }
+                if !root.p.revisado && root.p.tem-grupo && root.p.gravidade < 2: FxButton {
+                    text: "Está certo";
+                    icone: FiscalIcons.check;
+                    tipo: FxBotao.fantasma;
+                    clicked => { TributacaoStore.sn-revisado(root.p.id); }
+                }
+            }
+        }
+        // Sugestão do classificador
+        if root.p.sugestao: Rectangle {
+            border-radius: 14px;
+            background: Theme.occupied.with-alpha(0.08);
+            border-width: 1px;
+            border-color: Theme.occupied.with-alpha(0.35);
+            height: s.preferred-height;
+            s := HorizontalLayout {
+                padding: 12px;
+                spacing: 12px;
+                VerticalLayout { alignment: start; Icon { source: FiscalIcons.sparkles; color: Theme.occupied; size: 16px; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text { text: "Sugestão"; color: Theme.occupied; font-size: 13px; font-weight: 900; vertical-alignment: center; }
+                        FxBadge {
+                            text: root.p.sug-confianca == 2 ? "CONFIANÇA ALTA" : root.p.sug-confianca == 1 ? "CONFIANÇA MÉDIA" : "CONFIANÇA BAIXA";
+                            cor: root.p.sug-confianca == 2 ? FxCor.verde : root.p.sug-confianca == 1 ? FxCor.ambar : FxCor.neutro;
+                        }
+                    }
+                    Text { text: root.p.sug-texto; color: Theme.text; font-size: 13px; font-weight: 700; wrap: word-wrap; }
+                    Text { text: root.p.sug-motivos; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    FxButton { text: "Aceitar"; tipo: FxBotao.primario; enabled: !TributacaoStore.sn-ocupado; clicked => { TributacaoStore.sn-aceitar(root.p.id); } }
+                }
+            }
+        }
+    }
+}
+
+component Interruptor inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> dica;
+    in-out property <bool> ligado;
+    spacing: 10px;
+    CheckBox { checked <=> root.ligado; }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Text { text: root.text; color: Theme.text; font-size: 14px; font-weight: 700; }
+        if root.dica != "": Text { text: root.dica; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+    }
+}
+
+// ============================================================
+// Modais
+// ============================================================
+
+component EditarProduto inherits FxSheet {
+    largura: 640px;
+    titulo: "Dados fiscais";
+    subtitulo: TributacaoStore.ed-nome;
+    icone: FiscalIcons.tag;
+    cor: FxCor.azul;
+    fechar => { TributacaoStore.ed-aberto = false; }
+
+    FxField {
+        label: "TIPO DO ITEM";
+        HorizontalLayout {
+            spacing: 8px;
+            FxOpcao { text: "Revenda"; cor: FxCor.azul; ativo: TributacaoStore.ed-tipo == 0; clicked => { TributacaoStore.ed-tipo = 0; TributacaoStore.ed-mudou(); } }
+            FxOpcao { text: "Produção própria"; cor: FxCor.azul; ativo: TributacaoStore.ed-tipo == 1; clicked => { TributacaoStore.ed-tipo = 1; TributacaoStore.ed-mudou(); } }
+            FxOpcao { text: "Insumo"; cor: FxCor.azul; ativo: TributacaoStore.ed-tipo == 2; clicked => { TributacaoStore.ed-tipo = 2; TributacaoStore.ed-mudou(); } }
+            FxOpcao { text: "Uso e consumo"; cor: FxCor.azul; ativo: TributacaoStore.ed-tipo == 3; clicked => { TributacaoStore.ed-tipo = 3; TributacaoStore.ed-mudou(); } }
+        }
+    }
+    FxField {
+        label: "GRUPO TRIBUTÁRIO";
+        ComboBox {
+            height: 42px;
+            model: TributacaoStore.ed-grupos;
+            current-index <=> TributacaoStore.ed-grupo;
+            selected => { TributacaoStore.ed-mudou(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        FxField {
+            horizontal-stretch: 1;
+            label: "NCM (8 DÍGITOS)";
+            FxInput { text <=> TributacaoStore.ed-ncm; mono: true; placeholder: "22030000"; edited => { TributacaoStore.ed-mudou(); } }
+        }
+        FxField {
+            horizontal-stretch: 1;
+            label: "CEST (7 DÍGITOS)";
+            FxInput { text <=> TributacaoStore.ed-cest; mono: true; placeholder: "0302100"; edited => { TributacaoStore.ed-mudou(); } }
+        }
+    }
+    FxField {
+        label: "ORIGEM DA MERCADORIA";
+        ComboBox {
+            height: 42px;
+            model: TributacaoStore.ed-origens;
+            current-index <=> TributacaoStore.ed-origem;
+            selected => { TributacaoStore.ed-mudou(); }
+        }
+    }
+    if TributacaoStore.ed-sugestao != "": Rectangle {
+        border-radius: 14px;
+        background: Theme.occupied.with-alpha(0.08);
+        border-width: 1px;
+        border-color: Theme.occupied.with-alpha(0.35);
+        height: sg.preferred-height;
+        sg := HorizontalLayout {
+            padding: 12px;
+            spacing: 10px;
+            VerticalLayout { alignment: start; Icon { source: FiscalIcons.sparkles; color: Theme.occupied; size: 16px; } }
+            Text { text: TributacaoStore.ed-sugestao; color: Theme.text; font-size: 13px; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+            VerticalLayout { alignment: center; FxButton { text: "Usar"; clicked => { TributacaoStore.ed-usar-sugestao(); } } }
+        }
+    }
+    Rectangle {
+        border-radius: 14px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+        height: pv.preferred-height;
+        pv := VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            Text { text: TributacaoStore.ed-previa; color: Theme.text; font-size: 13px; font-weight: 800; wrap: word-wrap; }
+            for pend in TributacaoStore.ed-pendencias: Text { text: "• " + pend; color: Theme.closing; font-size: 12px; wrap: word-wrap; }
+        }
+    }
+    if TributacaoStore.ed-erro != "": FxAviso { text: TributacaoStore.ed-erro; cor: FxCor.vermelho; icone: FiscalIcons.circle-alert; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        FxButton { text: "Cancelar"; tipo: FxBotao.fantasma; clicked => { TributacaoStore.ed-aberto = false; } }
+        FxButton { text: "Salvar e marcar como revisado"; icone: FiscalIcons.save; tipo: FxBotao.primario; clicked => { TributacaoStore.ed-salvar(); } }
+    }
+}
+
+component EditarGrupo inherits FxSheet {
+    largura: 700px;
+    titulo: TributacaoStore.gr-id == "" ? "Novo grupo tributário" : "Grupo tributário";
+    subtitulo: "Os códigos valem para todos os produtos do grupo. Confira com o contador.";
+    icone: FiscalIcons.layers;
+    cor: FxCor.roxo;
+    fechar => { TributacaoStore.gr-aberto = false; }
+
+    rolagem-grupo := Flickable {
+        height: min(campos.preferred-height, 520px);
+        content-height: campos.preferred-height;
+        campos := VerticalLayout {
+            width: rolagem-grupo.width;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                FxField { horizontal-stretch: 2; label: "NOME"; FxInput { text <=> TributacaoStore.gr-nome; placeholder: "Ex.: Bebidas frias com ST"; } }
+            }
+            FxField { label: "DESCRIÇÃO (OPCIONAL)"; FxInput { text <=> TributacaoStore.gr-descricao; placeholder: "Que produtos entram neste grupo"; } }
+            FxField {
+                label: "TIPO DO ITEM";
+                HorizontalLayout {
+                    spacing: 8px;
+                    FxOpcao { text: "Revenda"; cor: FxCor.roxo; ativo: TributacaoStore.gr-tipo == 0; clicked => { TributacaoStore.gr-tipo = 0; } }
+                    FxOpcao { text: "Produção própria"; cor: FxCor.roxo; ativo: TributacaoStore.gr-tipo == 1; clicked => { TributacaoStore.gr-tipo = 1; } }
+                    FxOpcao { text: "Insumo"; cor: FxCor.roxo; ativo: TributacaoStore.gr-tipo == 2; clicked => { TributacaoStore.gr-tipo = 2; } }
+                    FxOpcao { text: "Uso e consumo"; cor: FxCor.roxo; ativo: TributacaoStore.gr-tipo == 3; clicked => { TributacaoStore.gr-tipo = 3; } }
+                }
+            }
+            if TributacaoStore.gr-tipo >= 2: FxAviso {
+                text: "Insumos e material de uso e consumo ficam no estoque mas não saem em nota de venda: não precisam de CFOP nem de tributação de saída.";
+                cor: FxCor.azul;
+                icone: FiscalIcons.info;
+            }
+            if TributacaoStore.gr-tipo < 2: HorizontalLayout {
+                spacing: 12px;
+                FxField { horizontal-stretch: 1; label: "CFOP DE VENDA"; FxInput { text <=> TributacaoStore.gr-cfop; mono: true; placeholder: "5102"; } }
+                FxField { horizontal-stretch: 1; label: "CSOSN (SIMPLES)"; FxInput { text <=> TributacaoStore.gr-csosn; mono: true; placeholder: "102"; } }
+                FxField { horizontal-stretch: 1; label: "CST ICMS (NORMAL)"; FxInput { text <=> TributacaoStore.gr-cst; mono: true; placeholder: "00"; } }
+            }
+            if TributacaoStore.gr-tipo < 2: HorizontalLayout {
+                spacing: 12px;
+                FxField { horizontal-stretch: 1; label: "CST PIS"; FxInput { text <=> TributacaoStore.gr-pis; mono: true; placeholder: "07"; } }
+                FxField { horizontal-stretch: 1; label: "CST COFINS"; FxInput { text <=> TributacaoStore.gr-cofins; mono: true; placeholder: "07"; } }
+                FxField { horizontal-stretch: 1; label: "ALÍQUOTA ICMS % (NORMAL)"; FxInput { text <=> TributacaoStore.gr-aliquota; mono: true; placeholder: "—"; } }
+            }
+            if TributacaoStore.gr-tipo < 2: Interruptor {
+                text: "Substituição tributária (ICMS-ST já retido na compra)";
+                dica: "Cerveja, refrigerante, água, destilados… costumam vir com ST. Na venda: CFOP 5405 e CSOSN 500 / CST 60.";
+                ligado <=> TributacaoStore.gr-st;
+            }
+            if TributacaoStore.gr-tipo < 2: Interruptor {
+                text: "PIS/COFINS monofásico";
+                dica: "Recolhido pelo fabricante; na revenda a alíquota é zero (CST 04). Bebidas frias, por exemplo.";
+                ligado <=> TributacaoStore.gr-mono;
+            }
+            if TributacaoStore.gr-tipo < 2: Interruptor {
+                text: "CEST obrigatório";
+                dica: "Produtos com substituição tributária precisam do CEST na nota.";
+                ligado <=> TributacaoStore.gr-cest;
+            }
+            Interruptor {
+                text: "Conferido pelo contador";
+                dica: "Marque depois que o contador aprovar os códigos deste grupo.";
+                ligado <=> TributacaoStore.gr-validado;
+            }
+        }
+    }
+    if TributacaoStore.gr-erro != "": FxAviso { text: TributacaoStore.gr-erro; cor: FxCor.vermelho; icone: FiscalIcons.circle-alert; }
+    HorizontalLayout {
+        spacing: 10px;
+        if TributacaoStore.gr-id != "": FxButton {
+            text: TributacaoStore.gr-produtos > 0 ? "Excluir (" + TributacaoStore.gr-produtos + " produtos usam)" : "Excluir";
+            icone: FiscalIcons.trash-2;
+            tipo: FxBotao.fantasma;
+            enabled: TributacaoStore.gr-produtos == 0;
+            clicked => { TributacaoStore.gr-excluir(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        FxButton { text: "Cancelar"; tipo: FxBotao.fantasma; clicked => { TributacaoStore.gr-aberto = false; } }
+        FxButton { text: "Salvar grupo"; icone: FiscalIcons.save; tipo: FxBotao.primario; busy: TributacaoStore.gr-salvando; clicked => { TributacaoStore.gr-salvar(); } }
+    }
+}
+
+// ============================================================
+// Telas
+// ============================================================
+
+export component GruposTributarios inherits Rectangle {
+    rolagem := Flickable {
+        content-height: corpo.preferred-height;
+        corpo := VerticalLayout {
+            width: rolagem.width;
+            padding: 24px;
+            spacing: 18px;
+            alignment: start;
+            FxHeader {
+                titulo: "Grupos tributários";
+                subtitulo: "Cada produto aponta para um grupo, e a nota sai com os códigos dele. Regime atual: " + TributacaoStore.regime + ".";
+                cor: FxCor.roxo;
+                voltar => { FiscalStore.abrir("hub"); }
+                VerticalLayout { alignment: center; FxButton { text: "Novo grupo"; icone: FiscalIcons.plus; tipo: FxBotao.primario; clicked => { TributacaoStore.gr-novo(); } } }
+            }
+            if TributacaoStore.nao-validados > 0: FxAviso {
+                text: TributacaoStore.nao-validados + " grupo(s) ainda não foram conferidos pelo contador. Os grupos padrão são um ponto de partida: revise os códigos com ele e marque \"Conferido pelo contador\".";
+                cor: FxCor.ambar;
+                icone: FiscalIcons.triangle-alert;
+            }
+            for g in TributacaoStore.grupos: Rectangle {
+                border-radius: 18px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: gt.has-hover ? Theme.purple.with-alpha(0.6) : Theme.border;
+                height: gl.preferred-height;
+                gl := HorizontalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: 14px;
+                        background: Theme.purple.with-alpha(0.14);
+                        Icon { source: FiscalIcons.layers; color: Theme.purple; size: 20px; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        spacing: 5px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text { text: g.nome; color: Theme.text; font-size: 16px; font-weight: 900; vertical-alignment: center; overflow: elide; }
+                            FxBadge { text: g.tipo; cor: FxCor.neutro; }
+                            FxBadge { text: g.validado ? "CONFERIDO PELO CONTADOR" : "A CONFERIR"; cor: g.validado ? FxCor.verde : FxCor.ambar; }
+                        }
+                        if g.descricao != "": Text { text: g.descricao; color: Theme.text-muted; font-size: 13px; wrap: word-wrap; }
+                        Text { text: g.codigos; color: Theme.text; font-size: 13px; font-family: "Menlo"; wrap: word-wrap; }
+                        if g.marcas != "": Text { text: g.marcas; color: Theme.purple; font-size: 12px; font-weight: 700; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: g.produtos; color: Theme.text; font-size: 22px; font-weight: 900; horizontal-alignment: right; }
+                        Text { text: g.produtos == 1 ? "produto" : "produtos"; color: Theme.text-muted; font-size: 12px; horizontal-alignment: right; }
+                    }
+                }
+                gt := TouchArea { mouse-cursor: pointer; clicked => { TributacaoStore.gr-editar(g.id); } }
+            }
+        }
+    }
+    if TributacaoStore.gr-aberto: EditarGrupo { }
+}
+
+export component SaneamentoFiscal inherits Rectangle {
+    rolagem := Flickable {
+        content-height: corpo.preferred-height;
+        corpo := VerticalLayout {
+            width: rolagem.width;
+            padding: 24px;
+            spacing: 16px;
+            alignment: start;
+            FxHeader {
+                titulo: "Saneamento fiscal do estoque";
+                subtitulo: "Tipo, grupo tributário, NCM, CEST e origem de cada produto. As sugestões vêm da nota do fornecedor, da ficha técnica e do NCM, sempre com o motivo.";
+                cor: FxCor.azul;
+                voltar => { FiscalStore.abrir("hub"); }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        FxButton { text: "Grupos"; icone: FiscalIcons.layers; clicked => { FiscalStore.abrir("grupos"); } }
+                        FxButton { text: "Planilha p/ contador"; icone: FiscalIcons.file-spreadsheet; clicked => { TributacaoStore.sn-exportar(); } }
+                        FxButton { text: "Atualizar"; icone: FiscalIcons.refresh-cw; busy: TributacaoStore.sn-carregando; clicked => { TributacaoStore.sn-recarregar(); } }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Metrica { horizontal-stretch: 1; rotulo: "BLOQUEIAM A NOTA"; valor: TributacaoStore.sn-bloqueiam; legenda: "a SEFAZ rejeitaria"; cor: FxCor.vermelho; ativo: TributacaoStore.sn-filtro == 1; clicked => { TributacaoStore.sn-filtro = TributacaoStore.sn-filtro == 1 ? 0 : 1; TributacaoStore.sn-filtrar(); } }
+                Metrica { horizontal-stretch: 1; rotulo: "SEM GRUPO"; valor: TributacaoStore.sn-sem-grupo; legenda: "saem pela regra antiga"; cor: FxCor.ambar; ativo: TributacaoStore.sn-filtro == 2; clicked => { TributacaoStore.sn-filtro = TributacaoStore.sn-filtro == 2 ? 0 : 2; TributacaoStore.sn-filtrar(); } }
+                Metrica { horizontal-stretch: 1; rotulo: "A REVISAR"; valor: TributacaoStore.sn-revisar; legenda: "com grupo, ninguém conferiu"; cor: FxCor.azul; ativo: TributacaoStore.sn-filtro == 3; clicked => { TributacaoStore.sn-filtro = TributacaoStore.sn-filtro == 3 ? 0 : 3; TributacaoStore.sn-filtrar(); } }
+                Metrica { horizontal-stretch: 1; rotulo: "PRONTOS"; valor: TributacaoStore.sn-prontos; legenda: "conferidos e sem bloqueio"; cor: FxCor.verde; ativo: TributacaoStore.sn-filtro == 4; clicked => { TributacaoStore.sn-filtro = TributacaoStore.sn-filtro == 4 ? 0 : 4; TributacaoStore.sn-filtrar(); } }
+            }
+            if TributacaoStore.nao-validados > 0: FxAviso {
+                text: TributacaoStore.nao-validados + " grupo(s) tributário(s) ainda não foram conferidos pelo contador. Gere a planilha e peça para ele revisar.";
+                cor: FxCor.ambar;
+                icone: FiscalIcons.triangle-alert;
+            }
+            if TributacaoStore.sn-aviso != "": FxAviso {
+                text: TributacaoStore.sn-aviso;
+                cor: TributacaoStore.sn-aviso-erro ? FxCor.vermelho : FxCor.verde;
+                icone: TributacaoStore.sn-aviso-erro ? FiscalIcons.circle-alert : FiscalIcons.circle-check;
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                FxInput {
+                    horizontal-stretch: 1;
+                    text <=> TributacaoStore.sn-busca;
+                    placeholder: "Buscar por nome, código, NCM ou grupo";
+                    edited => { TributacaoStore.sn-filtrar(); }
+                }
+                if TributacaoStore.sn-altas > 0: FxButton {
+                    text: "Aceitar " + TributacaoStore.sn-altas + " sugestões de confiança alta";
+                    icone: FiscalIcons.sparkles;
+                    tipo: FxBotao.primario;
+                    busy: TributacaoStore.sn-ocupado;
+                    clicked => { TributacaoStore.sn-aceitar-altas(); }
+                }
+            }
+            if TributacaoStore.sn-mostrando != "": Text { text: TributacaoStore.sn-mostrando; color: Theme.text-muted; font-size: 13px; }
+            if TributacaoStore.sn-carregando && TributacaoStore.sn-total == 0: Text {
+                text: "Lendo os produtos e as notas de compra…";
+                color: Theme.text-muted;
+                font-size: 14px;
+                horizontal-alignment: center;
+            }
+            for p in TributacaoStore.produtos: LinhaProduto { p: p; }
+        }
+    }
+    if TributacaoStore.ed-aberto: EditarProduto { }
+}

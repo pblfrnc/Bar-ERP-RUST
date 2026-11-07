@@ -148,6 +148,10 @@ export component MenuFiscal inherits Rectangle {
                     clicked => { FiscalStore.abrir("pendentes"); }
                 }
                 if !root.so-icone: Rectangle { height: 8px; }
+                if !root.so-icone: GrupoMenu { text: "ESTOQUE FISCAL"; }
+                ItemMenu { icone: FiscalIcons.sparkles; texto: "Saneamento fiscal"; so-icone: root.so-icone; ativo: root.tela == "saneamento"; clicked => { FiscalStore.abrir("saneamento"); } }
+                ItemMenu { icone: FiscalIcons.layers; texto: "Grupos tributários"; so-icone: root.so-icone; ativo: root.tela == "grupos"; clicked => { FiscalStore.abrir("grupos"); } }
+                if !root.so-icone: Rectangle { height: 8px; }
                 if !root.so-icone: GrupoMenu { text: "FERRAMENTAS"; }
                 ItemMenu { icone: FiscalIcons.book-open; texto: "Tabela NCM"; so-icone: root.so-icone; clicked => { FiscalStore.abrir-ncm(); } }
                 ItemMenu { icone: FiscalIcons.briefcase; texto: "Painel do contador"; so-icone: root.so-icone; ativo: root.tela == "contador"; clicked => { FiscalStore.abrir("contador"); } }

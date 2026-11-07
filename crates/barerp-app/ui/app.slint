@@ -11,7 +11,7 @@ import { ChangePasswordDialog } from "password.slint";
 // Páginas por área (ui/pages/*.slint): os globais são exportados para o Rust usar ui.global::<...>()
 import { CaixaStore, CaixaAreaPage } from "pages/caixa.slint";
 import { CardapioStore, CardapioAreaPage } from "pages/cardapio.slint";
-import { FiscalStore, FiscalAreaPage } from "pages/fiscal.slint";
+import { FiscalStore, FiscalAreaPage, TributacaoStore } from "pages/fiscal.slint";
 import { KdsStore, KdsAreaPage } from "pages/kds.slint";
 import { MesasStore, MesasAreaPage } from "pages/mesas.slint";
 import { MesasModalStore, MesasModal } from "pages/mesas_modals.slint";
@@ -21,7 +21,7 @@ import { ImportLegacyStore, ImportLegacyModal } from "pages/import_legacy.slint"
 import { InicioStore, InicioAreaPage, HomeFooter } from "pages/inicio.slint";
 import { CdScreen } from "pages/cardapio_store.slint";
 export { MesasModalStore }
-export { CaixaStore, CardapioStore, FiscalStore, KdsStore, MesasStore, RetaguardaStore, UpdateStore, ImportLegacyStore, InicioStore }
+export { CaixaStore, CardapioStore, FiscalStore, KdsStore, MesasStore, RetaguardaStore, UpdateStore, ImportLegacyStore, InicioStore, TributacaoStore }
 export { StaffItem }
 
 // home: tela Início (ui/pages/inicio.slint), a primeira depois do login; o logo da barra volta para ela
@@ -287,6 +287,8 @@ export component AppWindow inherits Window {
         else if (id == "fiscal:hub") { root.page = Page.fiscal; FiscalStore.abrir("hub"); }
         else if (id == "fiscal:contador") { root.page = Page.fiscal; FiscalStore.abrir("contador"); }
         else if (id == "fiscal:config") { root.page = Page.fiscal; FiscalStore.abrir("config"); }
+        else if (id == "fiscal:saneamento") { root.page = Page.fiscal; FiscalStore.abrir("saneamento"); }
+        else if (id == "fiscal:grupos") { root.page = Page.fiscal; FiscalStore.abrir("grupos"); }
         else if (id == "ncm") { FiscalStore.abrir-ncm(); }
         // Retaguarda
         else if (id == "settings") { root.page = Page.settings; RetaguardaStore.back(); }

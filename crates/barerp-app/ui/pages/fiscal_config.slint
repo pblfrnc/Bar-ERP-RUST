@@ -208,6 +208,7 @@ export component ConfiguracoesFiscais inherits Rectangle {
                         FxOpcao { text: "Simples Nacional"; cor: FxCor.azul; ativo: FiscalStore.cfg-crt == "1"; clicked => { FiscalStore.cfg-crt = "1"; } }
                         FxOpcao { text: "Simples Nac. Excesso"; cor: FxCor.azul; ativo: FiscalStore.cfg-crt == "2"; clicked => { FiscalStore.cfg-crt = "2"; } }
                         FxOpcao { text: "Regime Normal"; cor: FxCor.azul; ativo: FiscalStore.cfg-crt == "3"; clicked => { FiscalStore.cfg-crt = "3"; } }
+                        FxOpcao { text: "MEI"; cor: FxCor.azul; ativo: FiscalStore.cfg-crt == "4"; clicked => { FiscalStore.cfg-crt = "4"; } }
                     }
                 }
                 HorizontalLayout {

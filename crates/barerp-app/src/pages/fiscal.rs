@@ -7,6 +7,7 @@
 
 mod arquivos;
 mod danfe;
+mod tributacao;
 
 use barerp_db::printer;
 use barerp_fiscal::{ler_danfe_nfce, ratear_desconto};
@@ -42,6 +43,8 @@ thread_local! {
 pub fn bind(ctx: &AppCtx) {
     let Some(ui) = ctx.ui() else { return };
     let store = ui.global::<FiscalStore>();
+    // Motor fiscal: Saneamento fiscal e Grupos tributários
+    tributacao::bind(ctx);
 
     let c = ctx.clone();
     store.on_abrir(move |tela| abrir(&c, &tela));
@@ -492,6 +495,8 @@ fn abrir(ctx: &AppCtx, tela: &str) {
             carregar_cancelaveis(ctx);
         }
         "config" => carregar_config(ctx),
+        "saneamento" => tributacao::abrir_saneamento(ctx),
+        "grupos" => tributacao::abrir_grupos(ctx),
         "nfce" | "nfe" => {
             EMISSOR.with(|e| *e.borrow_mut() = Emissor::default());
             limpar_destinatario(&s);
@@ -1018,7 +1023,8 @@ fn carregar_config(ctx: &AppCtx) {
         s.set_cfg_numero(t("numero"));
         s.set_cfg_bairro(t("bairro"));
         s.set_cfg_municipio(t("municipio"));
-        s.set_cfg_uf(t("uf"));
+        // Pará é o estado padrão até alguém mudar
+        s.set_cfg_uf(ou("uf", "PA"));
         s.set_cfg_cnpj_valido(if texto(&d, "cnpj").is_empty() { -1 } else { estado_cnpj(&texto(&d, "cnpj")) });
         s.set_cfg_carregando(false);
     });
@@ -1881,6 +1887,12 @@ struct ItemXmlNota {
     cfop: String,
     unit: String,
     ean: String,
+    // Impostos do fornecedor (motor fiscal)
+    cest: String,
+    origem: String,
+    icms: String,
+    tem_valor_st: bool,
+    pis_cst: String,
 }
 
 #[derive(Clone, Default)]
@@ -2430,6 +2442,11 @@ fn itens_da_nota(d: &Value) -> Vec<ItemXmlNota> {
                     cfop: texto(i, "cfop"),
                     unit: texto(i, "unit"),
                     ean: texto(i, "ean"),
+                    cest: texto(i, "cest"),
+                    origem: texto(i, "origem"),
+                    icms: texto(i, "icms"),
+                    tem_valor_st: i.get("temValorSt").and_then(Value::as_bool).unwrap_or(false),
+                    pis_cst: texto(i, "pisCst"),
                 })
                 .collect()
         })
@@ -2569,7 +2586,13 @@ fn aplicar_importacao(ctx: &AppCtx, confirmou_queda: bool) {
                 let ncm_produto = im.produto(v).and_then(|p| p.ncm.as_deref()).map(so_digitos).unwrap_or_default();
                 let ncm = if v.manter_ncm && ncm_em_conflito(v.acao, &so_digitos(&it.ncm), &ncm_produto) { None } else { Some(&it.ncm) };
                 json!({
-                    "xmlItem": { "name": it.name, "quantity": it.quantity, "unitCost": it.unit_cost, "ncm": ncm, "cfop": it.cfop, "ean": if it.ean.is_empty() { None } else { Some(&it.ean) }, "code": it.code, "unit": it.unit },
+                    "xmlItem": {
+                        "name": it.name, "quantity": it.quantity, "unitCost": it.unit_cost, "ncm": ncm, "cfop": it.cfop,
+                        "ean": if it.ean.is_empty() { None } else { Some(&it.ean) }, "code": it.code, "unit": it.unit,
+                        "cest": Some(&it.cest).filter(|c| !c.is_empty()), "origem": Some(&it.origem).filter(|o| !o.is_empty()),
+                        "icms": Some(&it.icms).filter(|c| !c.is_empty()), "temValorSt": it.tem_valor_st,
+                        "pisCst": Some(&it.pis_cst).filter(|c| !c.is_empty()),
+                    },
                     "action": if v.acao == 0 { "LINK" } else { "NEW" },
                     "productId": im.produto(v).map(|p| p.id.clone()),
                     "categoryId": v.categoria.and_then(|c| im.categorias.get(c)).map(|c| c.0.clone()),
