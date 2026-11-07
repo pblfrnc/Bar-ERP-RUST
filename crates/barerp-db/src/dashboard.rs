@@ -329,7 +329,7 @@ pub async fn audit_logs(db: &Db) -> DbResult<Vec<AuditEntry>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use chrono::{TimeZone, Utc};
 
     fn day_with(revenue: f64, orders: i64, hours: &[(&str, f64)], top: &[(&str, i64)]) -> DashboardData {
         let mut d = merge(Vec::new());
