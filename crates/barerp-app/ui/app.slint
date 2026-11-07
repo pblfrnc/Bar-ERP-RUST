@@ -18,11 +18,14 @@ import { MesasModalStore, MesasModal } from "pages/mesas_modals.slint";
 import { RetaguardaStore, RetaguardaAreaPage, LicenseGate, LicenseInfoModal } from "pages/retaguarda.slint";
 import { UpdateStore, UpdateBanner, UpdateModal } from "pages/update.slint";
 import { ImportLegacyStore, ImportLegacyModal } from "pages/import_legacy.slint";
+import { InicioStore, InicioAreaPage, HomeFooter } from "pages/inicio.slint";
+import { CdScreen } from "pages/cardapio_store.slint";
 export { MesasModalStore }
-export { CaixaStore, CardapioStore, FiscalStore, KdsStore, MesasStore, RetaguardaStore, UpdateStore, ImportLegacyStore }
+export { CaixaStore, CardapioStore, FiscalStore, KdsStore, MesasStore, RetaguardaStore, UpdateStore, ImportLegacyStore, InicioStore }
 export { StaffItem }
 
-export enum Page { login, tables, kds, cash, products, fiscal, settings }
+// home: tela Início (ui/pages/inicio.slint), a primeira depois do login; o logo da barra volta para ela
+export enum Page { login, home, tables, kds, cash, products, fiscal, settings }
 
 component NavTab inherits Rectangle {
     in property <image> icon;
@@ -240,6 +243,65 @@ export component AppWindow inherits Window {
         }
     }
 
+    // Botões e cartões da tela Início: cada id abre a área (e a janela) certa
+    function home-action(id: string) {
+        // Mesas & Salão
+        if (id == "tables") { root.page = Page.tables; }
+        else if (id == "floor-plan") { root.page = Page.tables; MesasStore.plan-mode = true; }
+        else if (id == "new-table") { root.page = Page.tables; MesasStore.open-new-table(); }
+        else if (id == "manage-tables") { root.page = Page.tables; MesasStore.open-manage(); }
+        else if (id == "order-history") { MesasStore.open-order-history(); }
+        else if (id == "waiters") { root.page = Page.tables; MesasStore.open-waiters(); }
+        else if (id == "staff") { root.page = Page.tables; MesasStore.open-staff(); }
+        else if (id == "connect") { root.page = Page.tables; MesasStore.open-connect-mobile(); }
+        // KDS
+        else if (id == "kds") { root.page = Page.kds; }
+        else if (id == "kitchen-mode") { root.page = Page.kds; KdsStore.focus = true; }
+        // Caixa & PDV (os mesmos atalhos de F2, Ctrl+A, Ctrl+S, Ctrl+Shift+S e Ctrl+F)
+        else if (id == "cash") { root.page = Page.cash; CaixaStore.refresh(); }
+        else if (id == "quick-sale") { root.page = Page.cash; CaixaStore.shortcut("quickSale"); }
+        else if (id == "open-shift") { root.page = Page.cash; CaixaStore.shortcut("openShift"); }
+        else if (id == "withdrawal") { root.page = Page.cash; CaixaStore.shortcut("withdrawal"); }
+        else if (id == "supply") { root.page = Page.cash; CaixaStore.shortcut("supply"); }
+        else if (id == "close-shift") { root.page = Page.cash; CaixaStore.shortcut("closeShift"); }
+        // Cardápio & Estoque
+        else if (id == "products") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); }
+        else if (id == "new-product") { root.page = Page.products; CardapioStore.new-product(); }
+        else if (id == "new-category") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.new-category(); }
+        else if (id == "modifiers") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.open-modifiers(); }
+        else if (id == "promotions") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.open-promotions(); }
+        else if (id == "menu-items") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.open-menu-items(); }
+        else if (id == "stock-report") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.open-report(); }
+        else if (id == "stock-sheet") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.open-sheet(); }
+        else if (id == "import-xml") { root.page = Page.products; CardapioStore.show-screen(CdScreen.products); CardapioStore.import-xml(); }
+        else if (id == "suppliers") { root.page = Page.products; CardapioStore.open-suppliers(); }
+        else if (id == "customers") { root.page = Page.products; CardapioStore.open-customers(); }
+        // Módulo Fiscal
+        else if (id == "fiscal:nfce") { root.page = Page.fiscal; FiscalStore.abrir("nfce"); }
+        else if (id == "fiscal:nfe") { root.page = Page.fiscal; FiscalStore.abrir("nfe"); }
+        else if (id == "fiscal:reimprimir-nfce") { root.page = Page.fiscal; FiscalStore.abrir("reimprimir-nfce"); }
+        else if (id == "fiscal:cancelar-nfce") { root.page = Page.fiscal; FiscalStore.abrir("cancelar-nfce"); }
+        else if (id == "fiscal:receber") { root.page = Page.fiscal; FiscalStore.abrir("receber"); }
+        else if (id == "fiscal:pendentes") { root.page = Page.fiscal; FiscalStore.abrir("pendentes"); }
+        else if (id == "fiscal:importar") { root.page = Page.fiscal; FiscalStore.abrir("importar"); }
+        else if (id == "fiscal:hub") { root.page = Page.fiscal; FiscalStore.abrir("hub"); }
+        else if (id == "fiscal:contador") { root.page = Page.fiscal; FiscalStore.abrir("contador"); }
+        else if (id == "fiscal:config") { root.page = Page.fiscal; FiscalStore.abrir("config"); }
+        else if (id == "ncm") { FiscalStore.abrir-ncm(); }
+        // Retaguarda
+        else if (id == "settings") { root.page = Page.settings; RetaguardaStore.back(); }
+        else if (id == "metrics") { root.page = Page.settings; RetaguardaStore.open-dashboard(); }
+        else if (id == "audit") { root.page = Page.settings; RetaguardaStore.open-dashboard(); RetaguardaStore.d-audit-tab = true; RetaguardaStore.a-refresh(); }
+        else if (id == "printers") { root.page = Page.settings; RetaguardaStore.open-printers(); }
+        else if (id == "subscription") { root.page = Page.settings; RetaguardaStore.open-subscription(); }
+        else if (id == "updates") { root.page = Page.settings; RetaguardaStore.back(); RetaguardaStore.check-updates(); }
+        else if (id == "settings-waiters") { root.page = Page.settings; RetaguardaStore.open-waiters(); }
+        else if (id == "settings-staff") { root.page = Page.settings; RetaguardaStore.open-staff(); }
+        else if (id == "settings-connect") { root.page = Page.settings; RetaguardaStore.open-connect(); }
+        else if (id == "settings-customers") { root.page = Page.settings; RetaguardaStore.open-customers(); }
+        else if (id == "settings-suppliers") { root.page = Page.settings; RetaguardaStore.open-suppliers(); }
+    }
+
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(event) => {
@@ -261,6 +323,12 @@ export component AppWindow inherits Window {
             // Tela cheia (F11), como no Electron
             if (event.text == Key.F11) {
                 root.full-screen = !root.full-screen;
+                return accept;
+            }
+            // Número da mesa digitado no Início: vai para o mapa e já começa o "Mesa 12"
+            if (root.page == Page.home && root.nav.tables && !RetaguardaStore.g-visible && event.text.character-count == 1 && event.text.is-float()) {
+                root.page = Page.tables;
+                MesasStore.key(event.text);
                 return accept;
             }
             // Número da mesa digitado no mapa (só sem modal aberto)
@@ -334,36 +402,47 @@ export component AppWindow inherits Window {
                     padding-top: 12px;
                     padding-bottom: 12px;
                     spacing: 2px;
-                    // Marca
-                    HorizontalLayout {
-                        spacing: 10px;
-                        Rectangle {
-                            width: 38px;
-                            height: 38px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 12px;
-                            background: Theme.primary;
-                            Icon { source: Icons.beer; color: Theme.primary-text; size: 20px; }
-                        }
-                        if !root.compact: VerticalLayout {
-                            alignment: center;
-                            HorizontalLayout {
-                                spacing: 4px;
-                                HorizontalLayout {
-                                    spacing: 0px;
-                                    Text { text: "Bar"; color: Theme.text; font-size: 18px; font-weight: 900; }
-                                    Text { text: "ERP"; color: Theme.primary; font-size: 18px; font-weight: 900; }
-                                }
-                                Rectangle {
-                                    width: 32px;
-                                    height: 17px;
-                                    y: 4px;
-                                    border-radius: 4px;
-                                    background: Theme.primary.with-alpha(0.2);
-                                    Text { text: "PRO"; color: Theme.closing; font-size: 12px; font-weight: 800; }
-                                }
+                    // Marca: volta para a tela Início (fica destacada enquanto ela está aberta)
+                    brand := Rectangle {
+                        property <bool> home: root.page == Page.home;
+                        width: brand-row.preferred-width + 14px;
+                        border-radius: 14px;
+                        background: self.home ? Theme.primary.with-alpha(0.14) : (brand-touch.has-hover ? Theme.surface-2 : transparent);
+                        border-width: self.home ? 1.5px : 0px;
+                        border-color: Theme.primary.with-alpha(0.55);
+                        brand-touch := TouchArea { mouse-cursor: pointer; clicked => { root.page = Page.home; } }
+                        brand-row := HorizontalLayout {
+                            x: 3px;
+                            height: parent.height;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 38px;
+                                height: 38px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 12px;
+                                background: Theme.primary;
+                                Icon { source: Icons.beer; color: Theme.primary-text; size: 20px; }
                             }
-                            Text { text: "Controle de Mesas & KDS"; color: Theme.text-muted; font-size: 13px; }
+                            if !root.compact: VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 0px;
+                                        Text { text: "Bar"; color: Theme.text; font-size: 18px; font-weight: 900; }
+                                        Text { text: "ERP"; color: Theme.primary; font-size: 18px; font-weight: 900; }
+                                    }
+                                    Rectangle {
+                                        width: 32px;
+                                        height: 17px;
+                                        y: 4px;
+                                        border-radius: 4px;
+                                        background: Theme.primary.with-alpha(0.2);
+                                        Text { text: "PRO"; color: Theme.closing; font-size: 12px; font-weight: 800; }
+                                    }
+                                }
+                                Text { text: "Início"; color: brand.home ? Theme.primary : Theme.text-muted; font-size: 13px; font-weight: brand.home ? 700 : 400; }
+                            }
                         }
                     }
                     Rectangle { width: 10px; }
@@ -453,6 +532,19 @@ export component AppWindow inherits Window {
             Rectangle {
                 vertical-stretch: 1;
 
+                // Início (ui/pages/inicio.slint)
+                if root.page == Page.home: InicioAreaPage {
+                    width: 100%;
+                    height: 100%;
+                    p-tables: root.nav.tables;
+                    p-kds: root.nav.kds;
+                    p-cash: root.nav.cash;
+                    p-products: root.nav.products;
+                    p-fiscal: root.nav.fiscal;
+                    p-settings: root.nav.settings;
+                    user-name: root.user-name;
+                    action(id) => { root.home-action(id); }
+                }
                 // Mesas & Salão (ui/pages/mesas.slint)
                 if root.page == Page.tables: MesasAreaPage {
                     width: 100%;
@@ -485,8 +577,19 @@ export component AppWindow inherits Window {
                 }
             }
 
+            // Rodapé do Início: servidor, celulares, usuário, terminal e último backup
+            if root.page == Page.home: HomeFooter {
+                height: 30px;
+                server-online: root.server-online;
+                user-name: root.user-name;
+                user-role: root.user-role;
+                version: root.version;
+                status-message: root.status-message;
+                status-error: root.status-error;
+                compact: root.compact;
+            }
             // Rodapé
-            Rectangle {
+            if root.page != Page.home: Rectangle {
                 height: root.kitchen-mode ? 0px : 26px;
                 visible: !root.kitchen-mode;
                 background: Theme.surface;

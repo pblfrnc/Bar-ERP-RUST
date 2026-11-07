@@ -290,21 +290,13 @@ fn apply_user(ui: &AppWindow, user: LoggedUser, keep_page: bool) {
     caixa.set_open_by(user.name.clone().into());
     caixa.set_close_by(user.name.clone().into());
     USER.with(|u| *u.borrow_mut() = Some(user));
-    // Primeira aba permitida (o original abre em Mesas)
-    let first = [
-        (nav.tables, Page::Tables),
-        (nav.kds, Page::Kds),
-        (nav.cash, Page::Cash),
-        (nav.products, Page::Products),
-        (nav.fiscal, Page::Fiscal),
-        (nav.settings, Page::Settings),
-    ]
-    .into_iter()
-    .find_map(|(ok, page)| ok.then_some(page))
-    .unwrap_or(Page::Tables);
+    // Depois do login o app abre na tela Início (todo operador tem acesso; os botões das áreas sem permissão
+    // ficam apagados)
+    let first = Page::Home;
     // Desbloqueio: continua na mesma tela se o operador novo tem acesso a ela
     let keep = keep_page
         && match ui.get_page() {
+            Page::Home => true,
             Page::Tables => nav.tables,
             Page::Kds => nav.kds,
             Page::Cash => nav.cash,

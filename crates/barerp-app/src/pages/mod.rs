@@ -7,6 +7,7 @@ pub mod caixa;
 pub mod cardapio;
 pub mod fiscal;
 pub mod import_legacy;
+pub mod inicio;
 pub mod kds;
 pub mod mesas;
 pub mod retaguarda;
@@ -14,6 +15,7 @@ pub mod update;
 
 /// Liga os callbacks de todas as páginas (chamado uma vez ao abrir o app).
 pub fn bind_all(ctx: &AppCtx) {
+    inicio::bind(ctx);
     mesas::bind(ctx);
     caixa::bind(ctx);
     kds::bind(ctx);

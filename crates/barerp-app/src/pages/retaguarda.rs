@@ -84,6 +84,17 @@ fn services() -> Option<Services> {
     SERVICES.with(|s| s.borrow().clone())
 }
 
+/// Hora do backup mais recente (no computador ou na pasta externa), para o rodapé da tela Início.
+pub(crate) fn last_backup_at() -> Option<DateTime<Local>> {
+    let st = services()?.backup?.status();
+    [st.last_local.as_ref(), st.last_external.as_ref()]
+        .into_iter()
+        .flatten()
+        .filter_map(|e| DateTime::parse_from_rfc3339(&e.at).ok())
+        .map(|d| d.with_timezone(&Local))
+        .max()
+}
+
 fn store(ui: &AppWindow) -> RetaguardaStore<'_> {
     ui.global::<RetaguardaStore>()
 }

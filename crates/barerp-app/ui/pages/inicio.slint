@@ -1,0 +1,652 @@
+// Página "Início": a tela principal depois do login (o logo do BarERP na barra superior volta para ela).
+// Faixa de botões com abas (como os sistemas de balcão tradicionais), marca grande no centro com a saudação,
+// cartões com o resumo do dia e um rodapé com as informações do terminal.
+// Os botões não fazem nada sozinhos: chamam `action("id")` e quem navega é o AppWindow (ui/app.slint), que
+// conhece as páginas. Os números dos cartões e do rodapé vêm do Rust (`src/pages/inicio.rs`) pelo `InicioStore`.
+
+import { Theme } from "../theme.slint";
+import { Icons, Icon } from "../icons.slint";
+
+export global HomeIcons {
+    out property <image> unlock: @image-url("icons/unlock.svg");
+    out property <image> arrow-down-right: @image-url("icons/arrow-down-right.svg");
+    out property <image> arrow-up-right: @image-url("../../assets/icons/arrow-up-right.svg");
+    out property <image> history: @image-url("../../assets/icons/history.svg");
+    out property <image> zap: @image-url("../../assets/icons/zap.svg");
+    out property <image> receipt: @image-url("../../assets/icons/receipt.svg");
+    out property <image> file-x: @image-url("../../assets/icons/file-x.svg");
+    out property <image> file-code: @image-url("../../assets/icons/file-code-2.svg");
+    out property <image> download: @image-url("../../assets/icons/download.svg");
+    out property <image> briefcase: @image-url("../../assets/icons/briefcase.svg");
+    out property <image> settings-2: @image-url("../../assets/icons/settings-2.svg");
+    out property <image> maximize-2: @image-url("../../assets/icons/maximize-2.svg");
+    out property <image> user-check: @image-url("../../assets/icons/user-check.svg");
+    out property <image> badge-percent: @image-url("../../assets/icons/badge-percent.svg");
+    out property <image> book-open: @image-url("../../assets/icons/book-open.svg");
+    out property <image> clipboard-list: @image-url("../../assets/icons/clipboard-list.svg");
+    out property <image> key: @image-url("../../assets/icons/key.svg");
+    out property <image> circle-arrow-up: @image-url("../../assets/icons/circle-arrow-up.svg");
+    out property <image> monitor: @image-url("../../assets/icons/monitor-smartphone.svg");
+    out property <image> laptop: @image-url("../../assets/icons/laptop.svg");
+    out property <image> folder-open: @image-url("../../assets/icons/folder-open.svg");
+    out property <image> layers: @image-url("../../assets/icons/layers.svg");
+}
+
+export global InicioStore {
+    // Aba da faixa de botões: 0 Principal, 1 Salão & Cozinha, 2 Caixa, 3 Cardápio & Estoque, 4 Fiscal, 5 Gestão
+    in-out property <int> tab: 0;
+    // Saudação ("Boa noite"), data por extenso e hora (HH:MM), atualizadas pelo Rust
+    in property <string> greeting: "Olá";
+    in property <string> date-text;
+    in property <string> clock;
+    // Cartões do resumo do dia
+    in property <string> sales-value: "—";
+    in property <string> sales-sub;
+    in property <string> tables-value: "—";
+    in property <string> tables-sub;
+    in property <string> kds-value: "—";
+    in property <string> kds-sub;
+    // Pedido esperando há 15 minutos ou mais: o cartão da cozinha fica vermelho
+    in property <bool> kds-late;
+    in property <string> notes-value: "—";
+    in property <string> notes-sub;
+    // Rodapé
+    in property <int> devices;
+    in property <string> backup-text;
+    in property <string> terminal;
+    // A página apareceu: recarrega os números na hora
+    callback shown();
+}
+
+// ---------- Faixa de botões ----------
+
+component RibbonTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    height: 36px;
+    width: t.preferred-width + 28px;
+    border-radius: 10px;
+    background: root.active ? Theme.bg : (touch.has-hover ? Theme.surface-2 : transparent);
+    // Os cantos de baixo ficam retos: a aba ativa "encosta" na faixa
+    if root.active: Rectangle { y: parent.height - 10px; height: 10px; background: Theme.bg; }
+    if root.active: Rectangle { x: 6px; y: 0px; width: parent.width - 12px; height: 3px; border-radius: 2px; background: Theme.primary; }
+    // Altura cheia: com a altura justa o til das maiúsculas ("SALÃO") ficava cortado
+    t := Text {
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.text;
+        color: root.active ? Theme.primary : Theme.text-muted;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component RibbonButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <color> tone: Theme.primary;
+    // Atalho do teclado mostrado no canto ("F2", "Ctrl+A")
+    in property <string> key;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 80px;
+    height: 94px;
+    border-radius: 14px;
+    background: !root.enabled ? transparent : touch.pressed ? Theme.border : touch.has-hover ? Theme.surface-2 : transparent;
+    opacity: root.enabled ? 1 : 0.35;
+    VerticalLayout {
+        padding-top: 9px;
+        padding-left: 3px;
+        padding-right: 3px;
+        spacing: 7px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 46px;
+                height: 46px;
+                border-radius: 14px;
+                background: root.tone.with-alpha(0.18);
+                Icon { source: root.icon; color: root.tone; size: 24px; }
+            }
+        }
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    if root.key != "": Rectangle {
+        x: parent.width - self.width - 5px;
+        y: 4px;
+        height: 17px;
+        width: k.preferred-width + 8px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        k := Text { text: root.key; color: Theme.text-muted; font-size: 10px; font-weight: 800; }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component RibbonGroup inherits VerticalLayout {
+    in property <string> title;
+    padding-left: 6px;
+    padding-right: 6px;
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 2px;
+        alignment: start;
+        @children
+    }
+    Text {
+        min-height: 20px;
+        vertical-alignment: bottom;
+        text: root.title;
+        color: Theme.text-muted;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        horizontal-alignment: center;
+    }
+}
+
+component RibbonSep inherits Rectangle {
+    width: 1px;
+    background: Theme.surface-2;
+}
+
+// ---------- Centro ----------
+
+component HomeCard inherits Rectangle {
+    in property <image> icon;
+    in property <color> tone;
+    in property <string> label;
+    in property <string> value;
+    in property <string> sub;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 78px;
+    border-radius: 16px;
+    background: touch.has-hover && root.enabled ? Theme.surface-2 : Theme.surface.with-alpha(0.88);
+    border-width: 1px;
+    border-color: touch.has-hover && root.enabled ? root.tone.with-alpha(0.5) : Theme.surface-2;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 42px;
+                height: 42px;
+                border-radius: 12px;
+                background: root.tone.with-alpha(0.18);
+                Icon { source: root.icon; color: root.tone; size: 21px; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: Theme.text-muted; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; overflow: elide; }
+            Text { text: root.value; color: Theme.text; font-size: 21px; font-weight: 900; overflow: elide; }
+            if root.sub != "": Text { text: root.sub; color: Theme.text-muted; font-size: 12px; overflow: elide; }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component KeyCap inherits Rectangle {
+    in property <string> text;
+    height: 24px;
+    width: kt.preferred-width + 14px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    kt := Text { text: root.text; color: Theme.text; font-size: 12px; font-weight: 800; font-family: "Menlo"; }
+}
+
+export component InicioAreaPage inherits Rectangle {
+    // Áreas que o operador pode abrir (os botões das outras ficam apagados)
+    in property <bool> p-tables: true;
+    in property <bool> p-kds: true;
+    in property <bool> p-cash: true;
+    in property <bool> p-products: true;
+    in property <bool> p-fiscal: true;
+    in property <bool> p-settings: true;
+    in property <string> user-name;
+    // Um botão foi tocado (ids tratados em ui/app.slint, `home-action`)
+    callback action(string);
+
+    init => { InicioStore.shown(); }
+    background: Theme.bg;
+
+    VerticalLayout {
+        // Faixa de botões: abas em cima, botões agrupados embaixo
+        Rectangle {
+            background: Theme.surface;
+            VerticalLayout {
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-top: 8px;
+                    spacing: 4px;
+                    alignment: start;
+                    RibbonTab { text: "PRINCIPAL"; active: InicioStore.tab == 0; clicked => { InicioStore.tab = 0; } }
+                    RibbonTab { text: "SALÃO & COZINHA"; active: InicioStore.tab == 1; clicked => { InicioStore.tab = 1; } }
+                    RibbonTab { text: "CAIXA"; active: InicioStore.tab == 2; clicked => { InicioStore.tab = 2; } }
+                    RibbonTab { text: "CARDÁPIO & ESTOQUE"; active: InicioStore.tab == 3; clicked => { InicioStore.tab = 3; } }
+                    RibbonTab { text: "FISCAL"; active: InicioStore.tab == 4; clicked => { InicioStore.tab = 4; } }
+                    RibbonTab { text: "GESTÃO"; active: InicioStore.tab == 5; clicked => { InicioStore.tab = 5; } }
+                }
+                Rectangle {
+                    background: Theme.bg;
+                    height: 128px;
+                    // Janela estreita (ou zoom alto): a faixa rola para o lado em vez de cortar os botões
+                    ribbon := Flickable {
+                        content-width: max(self.width, groups.preferred-width);
+                        content-height: self.height;
+                        groups := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-top: 8px;
+                            padding-bottom: 6px;
+                            alignment: start;
+
+                            if InicioStore.tab == 0: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "ATENDIMENTO";
+                                    RibbonButton { icon: Icons.layout-grid; tone: Theme.occupied; label: "Mapa de\nmesas"; enabled: root.p-tables; clicked => { root.action("tables"); } }
+                                    RibbonButton { icon: HomeIcons.zap; tone: Theme.primary; label: "Venda\nrápida"; key: "F2"; enabled: root.p-cash; clicked => { root.action("quick-sale"); } }
+                                    RibbonButton { icon: Icons.chef-hat; tone: Theme.orange; label: "KDS\ncozinha"; key: "F3"; enabled: root.p-kds; clicked => { root.action("kds"); } }
+                                    RibbonButton { icon: HomeIcons.history; tone: Theme.text-muted; label: "Comandas\nfinalizadas"; enabled: root.p-tables; clicked => { root.action("order-history"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "CAIXA";
+                                    RibbonButton { icon: HomeIcons.unlock; tone: Theme.available; label: "Abrir\ncaixa"; key: "Ctrl+A"; enabled: root.p-cash; clicked => { root.action("open-shift"); } }
+                                    RibbonButton { icon: HomeIcons.arrow-up-right; tone: Theme.danger; label: "Sangria"; key: "Ctrl+S"; enabled: root.p-cash; clicked => { root.action("withdrawal"); } }
+                                    RibbonButton { icon: HomeIcons.arrow-down-right; tone: Theme.available; label: "Suprimento"; enabled: root.p-cash; clicked => { root.action("supply"); } }
+                                    RibbonButton { icon: Icons.lock; tone: Theme.text-muted; label: "Fechar\ncaixa"; key: "Ctrl+F"; enabled: root.p-cash; clicked => { root.action("close-shift"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "CADASTROS";
+                                    RibbonButton { icon: Icons.utensils-crossed; tone: Theme.primary; label: "Produtos"; enabled: root.p-products; clicked => { root.action("products"); } }
+                                    RibbonButton { icon: Icons.package; tone: Theme.purple; label: "Estoque"; enabled: root.p-products; clicked => { root.action("stock-report"); } }
+                                    RibbonButton { icon: Icons.users; tone: Theme.occupied; label: "Clientes\n(fiado)"; enabled: root.p-products; clicked => { root.action("customers"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "FISCAL";
+                                    RibbonButton { icon: HomeIcons.receipt; tone: Theme.available; label: "Emitir\nNFC-e"; enabled: root.p-fiscal; clicked => { root.action("fiscal:nfce"); } }
+                                    RibbonButton { icon: HomeIcons.download; tone: Theme.orange; label: "Notas\npendentes"; enabled: root.p-fiscal; clicked => { root.action("fiscal:pendentes"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "GESTÃO";
+                                    RibbonButton { icon: Icons.chart-column; tone: Theme.purple; label: "Métricas"; enabled: root.p-settings; clicked => { root.action("metrics"); } }
+                                    RibbonButton { icon: Icons.qr-code; tone: Theme.text-muted; label: "Conectar\ncelular"; enabled: root.p-tables; clicked => { root.action("connect"); } }
+                                }
+                            }
+
+                            if InicioStore.tab == 1: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "SALÃO";
+                                    RibbonButton { icon: Icons.layout-grid; tone: Theme.occupied; label: "Mapa de\nmesas"; enabled: root.p-tables; clicked => { root.action("tables"); } }
+                                    RibbonButton { icon: Icons.map; tone: Theme.available; label: "Planta do\nsalão"; enabled: root.p-tables; clicked => { root.action("floor-plan"); } }
+                                    RibbonButton { icon: Icons.plus; tone: Theme.primary; label: "Nova\nmesa"; enabled: root.p-tables; clicked => { root.action("new-table"); } }
+                                    RibbonButton { icon: Icons.map-pin; tone: Theme.purple; label: "Mesas e\nlocais"; enabled: root.p-tables; clicked => { root.action("manage-tables"); } }
+                                    RibbonButton { icon: HomeIcons.history; tone: Theme.text-muted; label: "Comandas\nfinalizadas"; enabled: root.p-tables; clicked => { root.action("order-history"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "COZINHA E BAR";
+                                    RibbonButton { icon: Icons.chef-hat; tone: Theme.orange; label: "KDS\ncozinha"; key: "F3"; enabled: root.p-kds; clicked => { root.action("kds"); } }
+                                    RibbonButton { icon: HomeIcons.maximize-2; tone: Theme.danger; label: "Modo\ncozinha"; enabled: root.p-kds; clicked => { root.action("kitchen-mode"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "EQUIPE";
+                                    RibbonButton { icon: HomeIcons.user-check; tone: Theme.occupied; label: "Garçons"; enabled: root.p-tables; clicked => { root.action("waiters"); } }
+                                    RibbonButton { icon: Icons.users; tone: Theme.purple; label: "Funcionários"; enabled: root.p-tables; clicked => { root.action("staff"); } }
+                                    RibbonButton { icon: Icons.qr-code; tone: Theme.text-muted; label: "Conectar\ncelular"; enabled: root.p-tables; clicked => { root.action("connect"); } }
+                                }
+                            }
+
+                            if InicioStore.tab == 2: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "VENDAS";
+                                    RibbonButton { icon: Icons.receipt-text; tone: Theme.occupied; label: "Frente de\ncaixa"; enabled: root.p-cash; clicked => { root.action("cash"); } }
+                                    RibbonButton { icon: HomeIcons.zap; tone: Theme.primary; label: "Venda\nrápida"; key: "F2"; enabled: root.p-cash; clicked => { root.action("quick-sale"); } }
+                                    RibbonButton { icon: HomeIcons.receipt; tone: Theme.available; label: "Emitir\nNFC-e"; enabled: root.p-fiscal; clicked => { root.action("fiscal:nfce"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "TURNO DE CAIXA";
+                                    RibbonButton { icon: HomeIcons.unlock; tone: Theme.available; label: "Abrir\ncaixa"; key: "Ctrl+A"; enabled: root.p-cash; clicked => { root.action("open-shift"); } }
+                                    RibbonButton { icon: HomeIcons.arrow-up-right; tone: Theme.danger; label: "Sangria"; key: "Ctrl+S"; enabled: root.p-cash; clicked => { root.action("withdrawal"); } }
+                                    RibbonButton { icon: HomeIcons.arrow-down-right; tone: Theme.available; label: "Suprimento"; enabled: root.p-cash; clicked => { root.action("supply"); } }
+                                    RibbonButton { icon: Icons.lock; tone: Theme.text-muted; label: "Fechar\ncaixa"; key: "Ctrl+F"; enabled: root.p-cash; clicked => { root.action("close-shift"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "CONSULTAS";
+                                    RibbonButton { icon: HomeIcons.history; tone: Theme.text-muted; label: "Comandas\nfinalizadas"; enabled: root.p-tables; clicked => { root.action("order-history"); } }
+                                    RibbonButton { icon: Icons.printer; tone: Theme.occupied; label: "Reimprimir\nNFC-e"; enabled: root.p-fiscal; clicked => { root.action("fiscal:reimprimir-nfce"); } }
+                                    RibbonButton { icon: Icons.chart-column; tone: Theme.purple; label: "Métricas\ndo dia"; enabled: root.p-settings; clicked => { root.action("metrics"); } }
+                                }
+                            }
+
+                            if InicioStore.tab == 3: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "PRODUTOS";
+                                    RibbonButton { icon: Icons.utensils-crossed; tone: Theme.primary; label: "Produtos"; enabled: root.p-products; clicked => { root.action("products"); } }
+                                    RibbonButton { icon: Icons.plus; tone: Theme.available; label: "Novo\nproduto"; enabled: root.p-products; clicked => { root.action("new-product"); } }
+                                    RibbonButton { icon: HomeIcons.layers; tone: Theme.occupied; label: "Nova\ncategoria"; enabled: root.p-products; clicked => { root.action("new-category"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "VENDA";
+                                    RibbonButton { icon: Icons.list-checks; tone: Theme.primary; label: "Adicionais e\nperguntas"; enabled: root.p-products; clicked => { root.action("modifiers"); } }
+                                    RibbonButton { icon: HomeIcons.badge-percent; tone: Theme.danger; label: "Promoções\ndo dia"; enabled: root.p-products; clicked => { root.action("promotions"); } }
+                                    RibbonButton { icon: Icons.qr-code; tone: Theme.primary; label: "Cardápio\ndigital"; enabled: root.p-products; clicked => { root.action("menu-items"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "ESTOQUE";
+                                    RibbonButton { icon: Icons.chart-column; tone: Theme.purple; label: "Relatório de\nestoque"; enabled: root.p-products; clicked => { root.action("stock-report"); } }
+                                    RibbonButton { icon: HomeIcons.clipboard-list; tone: Theme.occupied; label: "Folha de\nbalanço"; enabled: root.p-products; clicked => { root.action("stock-sheet"); } }
+                                    RibbonButton { icon: HomeIcons.file-code; tone: Theme.text-muted; label: "Importar\nXML"; enabled: root.p-products; clicked => { root.action("import-xml"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "CADASTROS";
+                                    RibbonButton { icon: Icons.truck; tone: Theme.orange; label: "Fornecedores"; enabled: root.p-products; clicked => { root.action("suppliers"); } }
+                                    RibbonButton { icon: Icons.users; tone: Theme.occupied; label: "Clientes\n(fiado)"; enabled: root.p-products; clicked => { root.action("customers"); } }
+                                }
+                            }
+
+                            if InicioStore.tab == 4: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "EMISSÃO";
+                                    RibbonButton { icon: HomeIcons.receipt; tone: Theme.available; label: "Emitir\nNFC-e"; enabled: root.p-fiscal; clicked => { root.action("fiscal:nfce"); } }
+                                    RibbonButton { icon: Icons.file-text; tone: Theme.occupied; label: "Emitir\nNF-e"; enabled: root.p-fiscal; clicked => { root.action("fiscal:nfe"); } }
+                                    RibbonButton { icon: Icons.printer; tone: Theme.text-muted; label: "Reimprimir\nnota"; enabled: root.p-fiscal; clicked => { root.action("fiscal:reimprimir-nfce"); } }
+                                    RibbonButton { icon: HomeIcons.file-x; tone: Theme.danger; label: "Cancelar\nnota"; enabled: root.p-fiscal; clicked => { root.action("fiscal:cancelar-nfce"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "ENTRADA";
+                                    RibbonButton { icon: Icons.barcode; tone: Theme.primary; label: "Receber\nnota"; enabled: root.p-fiscal; clicked => { root.action("fiscal:receber"); } }
+                                    RibbonButton { icon: HomeIcons.download; tone: Theme.orange; label: "Notas\npendentes"; enabled: root.p-fiscal; clicked => { root.action("fiscal:pendentes"); } }
+                                    RibbonButton { icon: HomeIcons.file-code; tone: Theme.text-muted; label: "Importar\nnota"; enabled: root.p-fiscal; clicked => { root.action("fiscal:importar"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "GESTÃO FISCAL";
+                                    RibbonButton { icon: Icons.layout-grid; tone: Theme.purple; label: "Painel\nfiscal"; enabled: root.p-fiscal; clicked => { root.action("fiscal:hub"); } }
+                                    RibbonButton { icon: HomeIcons.briefcase; tone: Theme.occupied; label: "Painel do\ncontador"; enabled: root.p-fiscal; clicked => { root.action("fiscal:contador"); } }
+                                    RibbonButton { icon: Icons.search; tone: Theme.primary; label: "Tabela\nNCM"; enabled: root.p-fiscal; clicked => { root.action("ncm"); } }
+                                    RibbonButton { icon: Icons.settings; tone: Theme.text-muted; label: "Config.\nfiscais"; enabled: root.p-fiscal; clicked => { root.action("fiscal:config"); } }
+                                }
+                            }
+
+                            if InicioStore.tab == 5: HorizontalLayout {
+                                RibbonGroup {
+                                    title: "RELATÓRIOS";
+                                    RibbonButton { icon: Icons.chart-column; tone: Theme.purple; label: "Métricas"; enabled: root.p-settings; clicked => { root.action("metrics"); } }
+                                    RibbonButton { icon: Icons.shield-check; tone: Theme.available; label: "Auditoria"; enabled: root.p-settings; clicked => { root.action("audit"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "PESSOAS";
+                                    RibbonButton { icon: HomeIcons.user-check; tone: Theme.occupied; label: "Garçons"; enabled: root.p-settings; clicked => { root.action("settings-waiters"); } }
+                                    RibbonButton { icon: Icons.users; tone: Theme.purple; label: "Funcionários"; enabled: root.p-settings; clicked => { root.action("settings-staff"); } }
+                                    RibbonButton { icon: Icons.hand-coins; tone: Theme.primary; label: "Clientes\n(fiado)"; enabled: root.p-settings; clicked => { root.action("settings-customers"); } }
+                                    RibbonButton { icon: Icons.truck; tone: Theme.orange; label: "Fornecedores"; enabled: root.p-settings; clicked => { root.action("settings-suppliers"); } }
+                                }
+                                RibbonSep { }
+                                RibbonGroup {
+                                    title: "SISTEMA";
+                                    RibbonButton { icon: Icons.settings; tone: Theme.text-muted; label: "Retaguarda"; enabled: root.p-settings; clicked => { root.action("settings"); } }
+                                    RibbonButton { icon: Icons.printer; tone: Theme.occupied; label: "Impressoras"; enabled: root.p-settings; clicked => { root.action("printers"); } }
+                                    RibbonButton { icon: Icons.qr-code; tone: Theme.text-muted; label: "Conectar\ncelular"; enabled: root.p-settings; clicked => { root.action("settings-connect"); } }
+                                    RibbonButton { icon: HomeIcons.key; tone: Theme.primary; label: "Assinatura"; enabled: root.p-settings; clicked => { root.action("subscription"); } }
+                                    RibbonButton { icon: HomeIcons.circle-arrow-up; tone: Theme.available; label: "Atualizações"; enabled: root.p-settings; clicked => { root.action("updates"); } }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.border; }
+            }
+        }
+
+        // Centro: marca grande com a saudação, resumo do dia e dica de teclado
+        stage := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            background: @radial-gradient(circle, Theme.dark ? #f59e0b10 : #f59e0b14 0%, Theme.bg 55%);
+            // Marca d'água (o copo do logo, bem apagado). Fica numa caixa de tamanho zero no meio da tela para
+            // o tamanho dela não entrar no cálculo do layout (o tamanho depende da altura da própria tela)
+            Rectangle {
+                x: parent.width / 2;
+                y: parent.height / 2;
+                width: 0px;
+                height: 0px;
+                Icon {
+                    property <length> side: min(430px, stage.height * 0.95);
+                    x: -self.side / 2;
+                    y: -self.side / 2;
+                    source: Icons.beer;
+                    color: Theme.primary;
+                    size: self.side;
+                    opacity: 0.05;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 26px;
+                padding-left: 24px;
+                padding-right: 24px;
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 22px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 96px;
+                            height: 96px;
+                            border-radius: 28px;
+                            background: @linear-gradient(145deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+                            drop-shadow-blur: 40px;
+                            drop-shadow-offset-y: 14px;
+                            drop-shadow-color: Theme.primary.with-alpha(0.35);
+                            Icon { source: Icons.beer; color: Theme.primary-text; size: 52px; }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            HorizontalLayout {
+                                Text { text: "Bar"; color: Theme.text; font-size: 64px; font-weight: 900; }
+                                Text { text: "ERP"; color: Theme.primary; font-size: 64px; font-weight: 900; }
+                            }
+                            VerticalLayout {
+                                padding-top: 14px;
+                                alignment: start;
+                                Rectangle {
+                                    height: 30px;
+                                    width: pro.preferred-width + 18px;
+                                    border-radius: 7px;
+                                    background: Theme.primary.with-alpha(0.18);
+                                    pro := Text { text: "PRO"; color: Theme.closing; font-size: 20px; font-weight: 800; }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 0px;
+                            alignment: start;
+                            Text { text: InicioStore.greeting + ", "; color: Theme.text-muted; font-size: 17px; }
+                            Text { text: root.user-name; color: Theme.text; font-size: 17px; font-weight: 700; }
+                            Text { text: "  ·  " + InicioStore.date-text + "  ·  "; color: Theme.text-muted; font-size: 17px; }
+                            Text { text: InicioStore.clock; color: Theme.text; font-size: 17px; font-weight: 700; }
+                        }
+                    }
+                }
+
+                // Resumo do dia (cada cartão abre a área dele)
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 14px;
+                    HomeCard {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        max-width: 236px;
+                        icon: Icons.banknote;
+                        tone: Theme.available;
+                        label: "VENDAS HOJE";
+                        value: InicioStore.sales-value;
+                        sub: InicioStore.sales-sub;
+                        enabled: root.p-settings;
+                        clicked => { root.action("metrics"); }
+                    }
+                    HomeCard {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        max-width: 236px;
+                        icon: Icons.layout-grid;
+                        tone: Theme.occupied;
+                        label: "MESAS OCUPADAS";
+                        value: InicioStore.tables-value;
+                        sub: InicioStore.tables-sub;
+                        enabled: root.p-tables;
+                        clicked => { root.action("tables"); }
+                    }
+                    HomeCard {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        max-width: 236px;
+                        icon: Icons.chef-hat;
+                        tone: InicioStore.kds-late ? Theme.danger : Theme.orange;
+                        label: "FILA DA COZINHA";
+                        value: InicioStore.kds-value;
+                        sub: InicioStore.kds-sub;
+                        enabled: root.p-kds;
+                        clicked => { root.action("kds"); }
+                    }
+                    HomeCard {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        max-width: 236px;
+                        icon: Icons.file-text;
+                        tone: Theme.primary;
+                        label: "NOTAS A RECEBER";
+                        value: InicioStore.notes-value;
+                        sub: InicioStore.notes-sub;
+                        enabled: root.p-fiscal;
+                        clicked => { root.action("fiscal:receber"); }
+                    }
+                }
+
+                if root.p-tables: HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    KeyCap { text: "12"; }
+                    Text { text: "+"; color: Theme.text-muted; font-size: 14px; vertical-alignment: center; }
+                    KeyCap { text: "Enter"; }
+                    Text { text: "abre a mesa 12   ·"; color: Theme.text-muted; font-size: 14px; vertical-alignment: center; }
+                    KeyCap { text: "F1"; }
+                    Text { text: "lista de atalhos"; color: Theme.text-muted; font-size: 14px; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Rodapé da tela Início (usado no AppWindow no lugar do rodapé simples) ----------
+
+component FootItem inherits HorizontalLayout {
+    horizontal-stretch: 0;
+    alignment: start;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    in property <color> dot;
+    in property <string> label;
+    in property <string> value;
+    in property <string> suffix;
+    in property <bool> last;
+    spacing: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+    if root.has-icon: VerticalLayout { alignment: center; Icon { source: root.icon; color: Theme.text-muted; size: 14px; } }
+    if !root.has-icon: VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.dot; } }
+    if root.label != "": Text { text: root.label; color: Theme.text-muted; font-size: 13px; vertical-alignment: center; horizontal-stretch: 0; }
+    Text { text: root.value; color: Theme.text; font-size: 13px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 0; }
+    if root.suffix != "": Text { text: root.suffix; color: Theme.text-muted; font-size: 13px; vertical-alignment: center; horizontal-stretch: 0; }
+}
+
+component FootSep inherits VerticalLayout {
+    alignment: center;
+    Rectangle { width: 1px; height: 16px; background: Theme.surface-2; }
+}
+
+export component HomeFooter inherits Rectangle {
+    in property <bool> server-online;
+    in property <string> user-name;
+    in property <string> user-role;
+    in property <string> version;
+    in property <string> status-message;
+    in property <bool> status-error;
+    in property <bool> compact;
+    background: Theme.surface;
+    Rectangle { y: 0px; height: 1px; background: Theme.surface-2; }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 20px;
+        FootItem {
+            has-icon: false;
+            dot: root.server-online ? Theme.available : Theme.danger;
+            label: "Servidor";
+            value: root.server-online ? "online" : "offline";
+        }
+        FootSep { }
+        FootItem { icon: Icons.smartphone; value: InicioStore.devices; suffix: InicioStore.devices == 1 ? "celular conectado" : "celulares conectados"; }
+        FootSep { }
+        FootItem { icon: Icons.user; label: "Usuário:"; value: root.user-name; suffix: root.user-role != "" ? "(" + root.user-role + ")" : ""; }
+        if InicioStore.terminal != "" && !root.compact: FootSep { }
+        if InicioStore.terminal != "" && !root.compact: FootItem { icon: HomeIcons.laptop; label: "Terminal:"; value: InicioStore.terminal; }
+        if InicioStore.backup-text != "": FootSep { }
+        if InicioStore.backup-text != "": FootItem { icon: HomeIcons.folder-open; label: "Último backup:"; value: InicioStore.backup-text; }
+        Text {
+            text: root.status-message;
+            color: root.status-error ? Theme.danger : Theme.text-muted;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Text { text: "   v" + root.version + " · nativo"; color: Theme.text-muted; font-size: 13px; vertical-alignment: center; }
+    }
+}
