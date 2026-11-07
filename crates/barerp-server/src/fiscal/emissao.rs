@@ -6,8 +6,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::Json;
+use barerp_core::tributacao::{self as trib, Regime};
 use barerp_db::importacao;
-use barerp_db::notas::{self, NotaEmitida, RegistroEmitida, TipoNota};
+use barerp_db::notas::{self, FiscalSettings, NotaEmitida, RegistroEmitida, TipoNota};
 use barerp_fiscal::{
     ajustar_danfe_nfce_html, montar_nfce, montar_nfe, parse_chave_acesso, referencia_nfce, referencia_nfe, AjustesDanfe,
     Destinatario, Emissao, FiscalError, FocusClient, ItemNota, Method, Modelo, Venda,
@@ -47,6 +48,7 @@ fn venda_do_corpo(body: &Value) -> Venda {
                     ean: txt(i, "ean"),
                     codigo: txt(i, "code"),
                     cest: txt(i, "cest"),
+                    tributacao: None,
                 })
                 .collect()
         })
@@ -66,6 +68,50 @@ fn venda_do_corpo(body: &Value) -> Venda {
         },
         forma_pagamento: txt(body, "paymentMethod"),
     }
+}
+
+/// Motor fiscal: resolve os códigos de cada item pelo cadastro do produto (`productId`) e o grupo tributário,
+/// e barra a emissão de produto de grupo com cadastro que a SEFAZ rejeitaria ou que não é vendido
+/// (insumo, uso e consumo). Itens sem produto cadastrado seguem a regra antiga.
+async fn aplicar_motor(st: &FiscalState, cfg: &FiscalSettings, body: &Value, venda: &mut Venda, modelo: Modelo) -> ApiResult<()> {
+    let ids: Vec<String> = body
+        .get("items")
+        .and_then(Value::as_array)
+        .map(|itens| itens.iter().map(|i| txt(i, "productId")).collect())
+        .unwrap_or_default();
+    let pedidos: Vec<String> = ids.iter().filter(|id| !id.is_empty()).cloned().collect();
+    if pedidos.is_empty() {
+        return Ok(());
+    }
+    let cadastros = barerp_db::tributacao::cadastros(&st.db, &pedidos).await?;
+    let grupos = barerp_db::tributacao::listar_grupos(&st.db).await?;
+    let regime = Regime::do_crt(cfg.crt.as_deref().unwrap_or(""));
+    let uf_emitente = cfg.uf.as_deref().unwrap_or("").trim().to_uppercase();
+    let uf_cliente = venda.destinatario.uf.trim().to_uppercase();
+    let interestadual = modelo == Modelo::Nfe && !uf_cliente.is_empty() && !uf_emitente.is_empty() && uf_cliente != uf_emitente;
+    for (item, id) in venda.itens.iter_mut().zip(ids) {
+        let Some(cad) = cadastros.get(&id) else { continue };
+        let mut cad = cad.clone();
+        // NCM digitado na hora da emissão (produto sem NCM) e CEST do corpo completam o cadastro
+        if cad.ncm.trim().is_empty() {
+            cad.ncm = item.ncm.clone();
+        }
+        if cad.cest.trim().is_empty() {
+            cad.cest = item.cest.clone();
+        }
+        let grupo = cad.grupo_id.as_ref().and_then(|g| grupos.iter().find(|x| &x.id == g));
+        if grupo.is_some() {
+            if let Some(msg) = trib::bloqueio_emissao(regime, &cad, grupo) {
+                return Err(ApiError::bad_request(format!("{msg} Corrija no Saneamento fiscal.")));
+            }
+        }
+        let mut t = trib::tributacao(regime, &cad, grupo);
+        if interestadual {
+            t.cfop = trib::cfop_interestadual(&t.cfop);
+        }
+        item.tributacao = Some(t);
+    }
+    Ok(())
 }
 
 fn sem_itens(body: &Value) -> bool {
@@ -128,7 +174,9 @@ pub(super) async fn emit_nfce(
     // saleKey = id da venda: referência fixa, então "tentar de novo" consulta antes e nunca duplica a nota
     let referencia_fixa =
         sale_key.is_some_and(|k| k.chars().any(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
-    let nota = montar_nfce(&emitente(&cfg), &venda_do_corpo(&body), Utc::now()).map_err(erro_fiscal)?;
+    let mut venda = venda_do_corpo(&body);
+    aplicar_motor(&st, &cfg, &body, &mut venda, Modelo::Nfce).await?;
+    let nota = montar_nfce(&emitente(&cfg), &venda, Utc::now()).map_err(erro_fiscal)?;
 
     match focus.emitir_nfce(&referencia, &nota.payload, referencia_fixa).await.map_err(erro_fiscal)? {
         Emissao::Autorizada(n) => {
@@ -194,7 +242,9 @@ pub(super) async fn emit_nfe(
     let cfg = st.config().await?;
     let focus = st.focus_ou(&cfg, "Token da API Fiscal não configurado. Vá nas Configurações Fiscais.")?;
     let referencia = referencia_nfe(opt(&body, "orderId").as_deref());
-    let nota = montar_nfe(&emitente(&cfg), &venda_do_corpo(&body), &referencia, Utc::now()).map_err(erro_fiscal)?;
+    let mut venda = venda_do_corpo(&body);
+    aplicar_motor(&st, &cfg, &body, &mut venda, Modelo::Nfe).await?;
+    let nota = montar_nfe(&emitente(&cfg), &venda, &referencia, Utc::now()).map_err(erro_fiscal)?;
     let danfe = danfe_url(&headers, &referencia);
     let serie_padrao = cfg.serie_nfe.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| "1".into());
     let xml_padrao = format!("{}/v2/nfe/{referencia}.xml", focus.base_url());

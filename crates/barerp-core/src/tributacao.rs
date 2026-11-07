@@ -290,6 +290,17 @@ pub fn cfop_venda_sem_grupo(cfop: &str) -> String {
     }
 }
 
+/// CFOP de venda para outro estado (NF-e a cliente de fora do estado): 5405 vira 6404 (mercadoria com ST
+/// já retida), os outros 5xxx viram 6xxx.
+pub fn cfop_interestadual(cfop: &str) -> String {
+    let c = so_digitos(cfop);
+    match c.as_str() {
+        "5405" => "6404".into(),
+        _ if c.len() == 4 && c.starts_with('5') => format!("6{}", &c[1..]),
+        _ => c,
+    }
+}
+
 /// ICMS da regra antiga (produto sem grupo): por CFOP e regime, como o sistema sempre fez.
 pub fn icms_sem_grupo(regime: Regime, cfop: &str) -> &'static str {
     match (regime, cfop == "5405") {
@@ -737,6 +748,14 @@ mod tests {
         assert_eq!(cfop_venda_sem_grupo("6403"), "5405");
         assert_eq!(cfop_venda_sem_grupo("5.405"), "5405");
         assert_eq!(cfop_venda_sem_grupo("5101"), "5101");
+    }
+
+    #[test]
+    fn cfop_para_outro_estado() {
+        assert_eq!(cfop_interestadual("5102"), "6102");
+        assert_eq!(cfop_interestadual("5405"), "6404");
+        assert_eq!(cfop_interestadual("5101"), "6101");
+        assert_eq!(cfop_interestadual("6102"), "6102");
     }
 
     #[test]
