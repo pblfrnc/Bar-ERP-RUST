@@ -9,4 +9,5 @@ pub mod ids;
 pub mod money;
 pub mod pricing;
 pub mod time;
+pub mod tributacao;
 pub mod vault;

@@ -93,6 +93,9 @@ pub async fn run(pool: &SqlitePool) -> sqlx::Result<()> {
     .execute(pool)
     .await?;
 
+    // Grupos tributários padrão do motor fiscal (só na primeira vez)
+    crate::tributacao::criar_grupos_padrao(pool).await?;
+
     ensure_admin(pool).await
 }
 
@@ -126,7 +129,7 @@ mod tests {
     fn parses_every_table() {
         let cols = schema_columns();
         let tables: std::collections::BTreeSet<_> = cols.iter().map(|c| c.table).collect();
-        assert_eq!(tables.len(), 25);
+        assert_eq!(tables.len(), 26);
         assert!(cols.iter().any(|c| c.table == "Product" && c.name == "showInMenu"));
         assert!(cols.iter().any(|c| c.table == "ProductImage" && c.name == "data"));
     }

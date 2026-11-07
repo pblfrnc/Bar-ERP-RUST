@@ -36,6 +36,32 @@ pub struct ItemXml {
     pub cfop: Option<String>,
     /// `uCom`; "un" quando ausente.
     pub unidade: String,
+    pub cest: Option<String>,
+    /// `orig` do ICMS (0 a 8).
+    pub origem: Option<String>,
+    /// `CST` (regime normal) ou `CSOSN` (Simples) do ICMS do fornecedor.
+    pub icms: Option<String>,
+    /// ICMS-ST destacado (`vICMSST`) ou retido anteriormente (`vICMSSTRet`) maior que zero.
+    pub tem_valor_st: bool,
+    /// `CST` do PIS do fornecedor.
+    pub pis_cst: Option<String>,
+}
+
+impl ItemXml {
+    /// O item como fato para o classificador fiscal (`barerp_core::tributacao`).
+    pub fn compra(&self, descricao_nota: &str) -> barerp_core::tributacao::ItemCompra {
+        let s = |v: &Option<String>| v.clone().unwrap_or_default();
+        barerp_core::tributacao::ItemCompra {
+            descricao_nota: descricao_nota.to_string(),
+            ncm: s(&self.ncm),
+            cest: s(&self.cest),
+            cfop: s(&self.cfop),
+            origem: s(&self.origem),
+            icms: s(&self.icms),
+            tem_valor_st: self.tem_valor_st,
+            pis_cst: s(&self.pis_cst),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -171,8 +197,29 @@ fn guardar(l: &mut Leitura, pilha: &[String], inf: Option<usize>, texto: String)
                     "NCM" => item.ncm = Some(texto),
                     "CFOP" => item.cfop = Some(texto),
                     "uCom" => item.unidade = texto,
+                    "CEST" => item.cest = Some(texto),
                     _ => {}
                 }
+            }
+        }
+        // ICMS do item: <imposto><ICMS><ICMS00|ICMS60|ICMSSN500…><orig/><CST|CSOSN/><vICMSST/>…
+        ["det", "imposto", "ICMS", _, campo] => {
+            if let Some(item) = l.item.as_mut() {
+                match *campo {
+                    "orig" => item.origem = Some(texto),
+                    "CST" | "CSOSN" => item.icms = Some(texto),
+                    "vICMSST" | "vICMSSTRet" => {
+                        if parse_float(&texto).is_some_and(|v| v > 0.0) {
+                            item.tem_valor_st = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        ["det", "imposto", "PIS", _, "CST"] => {
+            if let Some(item) = l.item.as_mut() {
+                item.pis_cst = Some(texto);
             }
         }
         _ => {}
@@ -242,6 +289,27 @@ mod tests {
 </nfeProc>"#;
 
     #[test]
+    fn le_impostos_do_item() {
+        let xml = r#"<NFe><infNFe Id="NFe1"><det nItem="1">
+            <prod><cProd>9</cProd><xProd>CERVEJA</xProd><NCM>22030000</NCM><CEST>0302100</CEST><CFOP>5405</CFOP><qCom>1</qCom><vUnCom>5</vUnCom></prod>
+            <imposto><ICMS><ICMSSN500><orig>1</orig><CSOSN>500</CSOSN><vBCSTRet>10.00</vBCSTRet><vICMSSTRet>1.20</vICMSSTRet></ICMSSN500></ICMS>
+              <PIS><PISNT><CST>04</CST></PISNT></PIS></imposto>
+          </det><det nItem="2">
+            <prod><cProd>8</cProd><xProd>PETISCO</xProd><NCM>20081100</NCM><CFOP>6102</CFOP><qCom>1</qCom><vUnCom>5</vUnCom></prod>
+            <imposto><ICMS><ICMS00><orig>0</orig><CST>00</CST><vICMS>0.90</vICMS></ICMS00></ICMS>
+              <PIS><PISAliq><CST>01</CST></PISAliq></PIS></imposto>
+          </det></infNFe></NFe>"#;
+        let n = ler_nfe_xml(xml).unwrap();
+        let (a, b) = (&n.itens[0], &n.itens[1]);
+        assert_eq!((a.cest.as_deref(), a.origem.as_deref(), a.icms.as_deref(), a.pis_cst.as_deref()), (Some("0302100"), Some("1"), Some("500"), Some("04")));
+        assert!(a.tem_valor_st);
+        assert_eq!((b.icms.as_deref(), b.pis_cst.as_deref(), b.tem_valor_st), (Some("00"), Some("01"), false));
+        let c = a.compra("NF-e 1");
+        assert!(c.substituicao() && c.monofasico());
+        assert!(!b.compra("NF-e 1").substituicao());
+    }
+
+    #[test]
     fn le_nota_completa() {
         let n = ler_nfe_xml(NFE).unwrap();
         assert_eq!(n.chave_acesso, "15260936275163000124550020000000011794431341");
@@ -274,6 +342,7 @@ mod tests {
                 ncm: Some("02203000".into()),
                 cfop: Some("5405".into()),
                 unidade: "CX".into(),
+                ..Default::default()
             }
         );
         assert_eq!(n.itens[1].ean, None);

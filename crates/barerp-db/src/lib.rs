@@ -28,6 +28,7 @@ pub mod staff;
 pub mod suppliers;
 pub mod table_admin;
 pub mod tables;
+pub mod tributacao;
 pub mod waiters;
 
 use std::ops::{Deref, DerefMut};

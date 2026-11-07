@@ -65,6 +65,9 @@ pub struct ItemNota {
     /// Código interno do produto, usado quando não há EAN.
     pub codigo: String,
     pub cest: String,
+    /// Códigos resolvidos pelo motor fiscal (`barerp_core::tributacao`). `None` = regra antiga: CFOP do
+    /// item, ICMS pelo CFOP e regime, PIS/COFINS 07 (itens sem produto cadastrado, notas antigas).
+    pub tributacao: Option<barerp_core::tributacao::Tributacao>,
 }
 
 /// Destinatário. Na NFC-e só o documento e o nome são usados.
@@ -116,6 +119,15 @@ pub struct FocusItem {
     pub cofins_situacao_tributaria: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub codigo_cest: Option<String>,
+    /// ICMS cobrado na venda (regime normal, CST 00/20): modalidade 3 (valor da operação), base, alíquota e valor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icms_modalidade_base_calculo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icms_base_calculo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icms_aliquota: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icms_valor: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -296,8 +308,10 @@ fn validar_itens(venda: &Venda) -> Result<(), FiscalError> {
 
 fn montar_item(emitente: &Emitente, i: &ItemNota, index: usize) -> FocusItem {
     let ncm = digits(&i.ncm);
-    let cfop = digits(&i.cfop);
-    let cfop = if cfop.is_empty() { "5102".to_string() } else { cfop };
+    let cfop_item = digits(&i.cfop);
+    let cfop_item = if cfop_item.is_empty() { "5102".to_string() } else { cfop_item };
+    let t = i.tributacao.as_ref();
+    let cfop = t.map(|t| digits(&t.cfop)).filter(|c| c.len() == 4).unwrap_or(cfop_item);
     let qty = quantidade(i);
     let unidade = take_chars(&ou(&i.unidade, "UN").to_uppercase(), 6);
     // codigo_produto: EAN > código interno > número sequencial (nunca o id do banco)
@@ -307,12 +321,23 @@ fn montar_item(emitente: &Emitente, i: &ItemNota, index: usize) -> FocusItem {
     let numero_item = (index + 1).to_string();
     let codigo_produto = take_chars(ean.as_deref().unwrap_or(ou(codigo, &numero_item)), 60);
     let desconto = desconto_item(i);
-    let icms = match (emitente.crt == "3", cfop == "5405") {
+    let icms_antigo = match (emitente.crt == "3", cfop == "5405") {
         (true, true) => "60",
         (true, false) => "00",
         (false, true) => "500",
         (false, false) => "102",
     };
+    let icms = t.map(|t| t.icms.trim()).filter(|c| !c.is_empty()).unwrap_or(icms_antigo);
+    let origem = t.map(|t| t.origem.trim()).filter(|o| !o.is_empty()).unwrap_or("0");
+    let pis = t.map(|t| t.pis_cst.trim()).filter(|c| !c.is_empty()).unwrap_or("07");
+    let cofins = t.map(|t| t.cofins_cst.trim()).filter(|c| !c.is_empty()).unwrap_or("07");
+    let cest = match t {
+        Some(t) => t.cest.clone().or_else(|| sanitize_cest(&i.cest)),
+        None => sanitize_cest(&i.cest),
+    };
+    // ICMS cobrado na venda (regime normal com alíquota no grupo)
+    let base = round2(qty * i.preco - desconto);
+    let aliquota = t.and_then(|t| t.aliquota_icms).filter(|a| *a > 0.0 && matches!(icms, "00" | "20"));
     FocusItem {
         numero_item,
         codigo_produto,
@@ -330,11 +355,15 @@ fn montar_item(emitente: &Emitente, i: &ItemNota, index: usize) -> FocusItem {
         valor_unitario_tributavel: to_fixed(i.preco, 2),
         valor_desconto: (desconto > 0.0).then(|| to_fixed(desconto, 2)),
         inclui_no_total: "1".into(),
-        icms_origem: "0".into(),
+        icms_origem: origem.into(),
         icms_situacao_tributaria: icms.into(),
-        pis_situacao_tributaria: "07".into(),
-        cofins_situacao_tributaria: "07".into(),
-        codigo_cest: sanitize_cest(&i.cest),
+        pis_situacao_tributaria: pis.into(),
+        cofins_situacao_tributaria: cofins.into(),
+        codigo_cest: cest,
+        icms_modalidade_base_calculo: aliquota.map(|_| "3".to_string()),
+        icms_base_calculo: aliquota.map(|_| to_fixed(base, 2)),
+        icms_aliquota: aliquota.map(|a| to_fixed(a, 2)),
+        icms_valor: aliquota.map(|a| to_fixed(round2(base * a / 100.0), 2)),
     }
 }
 
@@ -581,6 +610,45 @@ mod tests {
         assert_eq!(p.nome_destinatario, None);
         assert_eq!(p.cpf_destinatario, None);
         assert_eq!(p.formas_pagamento[0].forma_pagamento, "17");
+    }
+
+    #[test]
+    fn usa_a_tributacao_do_motor() {
+        use barerp_core::tributacao::Tributacao;
+        let mut cerveja = item("Cerveja", 2.0, 10.0);
+        cerveja.cfop = "6102".into(); // CFOP antigo do cadastro: ignorado quando há tributação
+        cerveja.tributacao = Some(Tributacao {
+            cfop: "5405".into(),
+            origem: "2".into(),
+            icms: "500".into(),
+            pis_cst: "04".into(),
+            cofins_cst: "04".into(),
+            cest: Some("0302100".into()),
+            ..Default::default()
+        });
+        let mut prato = item("Prato", 1.0, 50.0);
+        prato.desconto = 10.0;
+        prato.tributacao = Some(Tributacao {
+            cfop: "5101".into(),
+            origem: "0".into(),
+            icms: "00".into(),
+            aliquota_icms: Some(19.0),
+            pis_cst: "01".into(),
+            cofins_cst: "01".into(),
+            ..Default::default()
+        });
+        let venda = Venda { itens: vec![cerveja, prato], ..Default::default() };
+        let p = montar_nfce(&emitente(), &venda, agora()).unwrap().payload;
+        let (a, b) = (&p.itens[0], &p.itens[1]);
+        assert_eq!((a.cfop.as_str(), a.icms_origem.as_str(), a.icms_situacao_tributaria.as_str()), ("5405", "2", "500"));
+        assert_eq!((a.pis_situacao_tributaria.as_str(), a.cofins_situacao_tributaria.as_str()), ("04", "04"));
+        assert_eq!(a.codigo_cest.as_deref(), Some("0302100"));
+        assert_eq!(a.icms_aliquota, None);
+        assert_eq!(b.cfop, "5101");
+        assert_eq!(b.icms_modalidade_base_calculo.as_deref(), Some("3"));
+        assert_eq!(b.icms_base_calculo.as_deref(), Some("40.00"));
+        assert_eq!(b.icms_aliquota.as_deref(), Some("19.00"));
+        assert_eq!(b.icms_valor.as_deref(), Some("7.60"));
     }
 
     #[test]

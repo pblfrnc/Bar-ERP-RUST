@@ -93,10 +93,34 @@ CREATE TABLE IF NOT EXISTS "Product" (
     "unit" TEXT NOT NULL DEFAULT 'un',
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "showInMenu" BOOLEAN NOT NULL DEFAULT true,
+    "itemType" TEXT,
+    "fiscalGroupId" TEXT,
+    "origem" TEXT,
+    "fiscalSource" TEXT,
+    "fiscalReviewedAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "Product_supplierId_fkey" FOREIGN KEY ("supplierId") REFERENCES "Supplier" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Product_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE TABLE IF NOT EXISTS "FiscalGroup" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "itemType" TEXT NOT NULL DEFAULT 'REVENDA',
+    "cfop" TEXT,
+    "csosn" TEXT,
+    "cstIcms" TEXT,
+    "aliquotaIcms" REAL,
+    "pisCst" TEXT,
+    "cofinsCst" TEXT,
+    "icmsSt" BOOLEAN NOT NULL DEFAULT false,
+    "monofasico" BOOLEAN NOT NULL DEFAULT false,
+    "requireCest" BOOLEAN NOT NULL DEFAULT false,
+    "validated" BOOLEAN NOT NULL DEFAULT false,
+    "sortOrder" INTEGER NOT NULL DEFAULT 0,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
 );
 CREATE TABLE IF NOT EXISTS "PriceHistory" (
     "id" TEXT NOT NULL PRIMARY KEY,

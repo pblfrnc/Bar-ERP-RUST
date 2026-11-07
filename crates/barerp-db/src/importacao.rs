@@ -162,6 +162,30 @@ pub struct ItemXmlImportado {
     pub ean: Option<String>,
     pub code: Option<String>,
     pub unit: Option<String>,
+    /// Impostos do item na nota do fornecedor (motor fiscal). Ausentes nas telas antigas.
+    pub cest: Option<String>,
+    pub origem: Option<String>,
+    /// CST ou CSOSN do ICMS do fornecedor.
+    pub icms: Option<String>,
+    pub tem_valor_st: bool,
+    pub pis_cst: Option<String>,
+}
+
+impl ItemXmlImportado {
+    /// O item como fato para o motor fiscal.
+    pub fn compra(&self, descricao_nota: &str) -> barerp_core::tributacao::ItemCompra {
+        let s = |v: &Option<String>| v.clone().unwrap_or_default();
+        barerp_core::tributacao::ItemCompra {
+            descricao_nota: descricao_nota.to_string(),
+            ncm: s(&self.ncm),
+            cest: s(&self.cest),
+            cfop: s(&self.cfop),
+            origem: s(&self.origem),
+            icms: s(&self.icms),
+            tem_valor_st: self.tem_valor_st,
+            pis_cst: s(&self.pis_cst),
+        }
+    }
 }
 
 /// Um item da conferência: vincular a um produto (`LINK`) ou cadastrar (`NEW`).
@@ -295,6 +319,7 @@ pub async fn aplicar_importacao_xml(db: &Db, imp: &ImportacaoXml, usuario: Optio
         .filter(|c| !c.is_empty());
     let agora = DbTime::now();
     let mut res = ResultadoImportacao::default();
+    let nota = crate::tributacao::descricao_nota(imp.numero.as_deref(), texto_ou_nulo(&imp.vendor_name));
     let mut tx = db.begin_write().await?;
 
     for item in &imp.items {
@@ -397,6 +422,8 @@ pub async fn aplicar_importacao_xml(db: &Db, imp: &ImportacaoXml, usuario: Optio
                     )
                     .await?;
                 }
+                // CEST, origem e grupo tributário pela nota do fornecedor (motor fiscal)
+                crate::tributacao::atualizar_pela_compra(&mut tx, product_id, &x.compra(&nota), agora).await?;
                 res.updated += 1;
             }
             ("NEW", _, Some(category_id)) => {
@@ -440,6 +467,7 @@ pub async fn aplicar_importacao_xml(db: &Db, imp: &ImportacaoXml, usuario: Optio
                 .execute(&mut **tx)
                 .await?;
                 gravar_historico(&mut tx, &id, None, custo, preco, preco, usuario, fator, chave.as_deref(), true).await?;
+                crate::tributacao::atualizar_pela_compra(&mut tx, &id, &x.compra(&nota), agora).await?;
                 res.created += 1;
             }
             _ => {}
