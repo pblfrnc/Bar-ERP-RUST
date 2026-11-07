@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{Local, NaiveDate, TimeZone, Timelike, Utc};
+use chrono::{Local, NaiveDate, Timelike};
 use serde::Serialize;
 use sqlx::FromRow;
 
@@ -329,6 +329,7 @@ pub async fn audit_logs(db: &Db) -> DbResult<Vec<AuditEntry>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::TimeZone;
 
     fn day_with(revenue: f64, orders: i64, hours: &[(&str, f64)], top: &[(&str, i64)]) -> DashboardData {
         let mut d = merge(Vec::new());

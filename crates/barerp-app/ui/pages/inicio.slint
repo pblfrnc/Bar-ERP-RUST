@@ -443,7 +443,7 @@ export component InicioAreaPage inherits Rectangle {
         stage := Rectangle {
             vertical-stretch: 1;
             clip: true;
-            background: @radial-gradient(circle, Theme.dark ? #f59e0b10 : #f59e0b14 0%, Theme.bg 55%);
+            background: Theme.bg;
             // Marca d'água (o copo do logo, bem apagado). Fica numa caixa de tamanho zero no meio da tela para
             // o tamanho dela não entrar no cálculo do layout (o tamanho depende da altura da própria tela)
             Rectangle {
