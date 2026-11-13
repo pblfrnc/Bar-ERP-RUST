@@ -5,12 +5,13 @@
 
 use barerp_core::fiscal_doc::{cpf_cnpj_error, sanitize_cest, NFCE_LIMITE_SEM_IDENTIFICACAO};
 use barerp_core::pricing::round2;
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::{DateTime, Datelike, FixedOffset, Utc};
 use rand::Rng;
 use serde::Serialize;
 
 use crate::error::FiscalError;
 use crate::num::{digits, fixed2, take_chars, to_fixed};
+use crate::reforma::{self, Aliquotas, ConfigReforma, EntradaItem, ItemReforma, TotaisReforma, ValoresItem};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modelo {
@@ -44,6 +45,8 @@ pub struct Emitente {
     pub bairro: String,
     pub municipio: String,
     pub uf: String,
+    /// Reforma Tributária: quando enviar IBS/CBS, classificação padrão e alíquota da CBS.
+    pub reforma: ConfigReforma,
 }
 
 /// Um item da nota. Campos de texto vazios contam como não informados.
@@ -68,6 +71,8 @@ pub struct ItemNota {
     /// Códigos resolvidos pelo motor fiscal (`barerp_core::tributacao`). `None` = regra antiga: CFOP do
     /// item, ICMS pelo CFOP e regime, PIS/COFINS 07 (itens sem produto cadastrado, notas antigas).
     pub tributacao: Option<barerp_core::tributacao::Tributacao>,
+    /// cClassTrib do IBS/CBS (do grupo tributário do produto). Vazio = padrão da configuração.
+    pub classificacao: String,
 }
 
 /// Destinatário. Na NFC-e só o documento e o nome são usados.
@@ -128,6 +133,9 @@ pub struct FocusItem {
     pub icms_aliquota: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icms_valor: Option<String>,
+    /// IBS e CBS do item. `None` enquanto a nota não leva o grupo (ver [`reforma::deve_enviar`]).
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub reforma: Option<ItemReforma>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -176,6 +184,9 @@ pub struct FocusPayload {
     pub nome_destinatario: Option<String>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub endereco: Option<EnderecoDestinatario>,
+    /// Totais de IBS e CBS, quando os itens levam o grupo.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub reforma: Option<TotaisReforma>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -364,7 +375,39 @@ fn montar_item(emitente: &Emitente, i: &ItemNota, index: usize) -> FocusItem {
         icms_base_calculo: aliquota.map(|_| to_fixed(base, 2)),
         icms_aliquota: aliquota.map(|a| to_fixed(a, 2)),
         icms_valor: aliquota.map(|a| to_fixed(round2(base * a / 100.0), 2)),
+        reforma: None,
     }
+}
+
+/// Acrescenta IBS e CBS aos itens e os totais à nota, quando a data e o regime pedem.
+fn aplicar_reforma(
+    emitente: &Emitente,
+    venda: &Venda,
+    modelo: Modelo,
+    agora: DateTime<Utc>,
+    payload: &mut FocusPayload,
+) -> Result<(), FiscalError> {
+    let data = reforma::data_local(agora);
+    if !reforma::deve_enviar(&emitente.reforma, &emitente.crt, data) {
+        return Ok(());
+    }
+    let ano = data.year();
+    let aliquotas: Aliquotas = reforma::aliquotas_do_ano(ano, emitente.reforma.aliquota_cbs)?;
+    let mut valores: Vec<ValoresItem> = Vec::with_capacity(venda.itens.len());
+    for (item, focus) in venda.itens.iter().zip(payload.itens.iter_mut()) {
+        let entrada = EntradaItem {
+            nome: &item.nome,
+            classificacao: &item.classificacao,
+            valor_liquido: bruto_item(item) - desconto_item(item),
+            // O ICMS destacado no item sai da base (UB16-10)
+            icms: focus.icms_valor.as_deref().and_then(|v| v.parse().ok()).unwrap_or(0.0),
+        };
+        let (campos, v) = reforma::calcular_item(&emitente.reforma, aliquotas, ano, modelo, &entrada)?;
+        focus.reforma = Some(campos);
+        valores.push(v);
+    }
+    payload.reforma = Some(reforma::totalizar(&valores));
+    Ok(())
 }
 
 fn montar_base(emitente: &Emitente, venda: &Venda, serie: &str, agora: DateTime<Utc>) -> NotaMontada {
@@ -395,6 +438,7 @@ fn montar_base(emitente: &Emitente, venda: &Venda, serie: &str, agora: DateTime<
         // Nome só junto com CPF/CNPJ: destinatário sem documento é rejeitado pelo schema da SEFAZ
         nome_destinatario: (identificado && !nome.is_empty()).then(|| take_chars(nome, 60)),
         endereco: None,
+        reforma: None,
     };
     NotaMontada { payload, valor_total }
 }
@@ -402,7 +446,8 @@ fn montar_base(emitente: &Emitente, venda: &Venda, serie: &str, agora: DateTime<
 /// Monta a NFC-e. Valida itens, NCM, documento do consumidor e o limite de R$ 10.000,00 sem identificação.
 pub fn montar_nfce(emitente: &Emitente, venda: &Venda, agora: DateTime<Utc>) -> Result<NotaMontada, FiscalError> {
     validar_itens(venda)?;
-    let nota = montar_base(emitente, venda, &emitente.serie_nfce, agora);
+    let mut nota = montar_base(emitente, venda, &emitente.serie_nfce, agora);
+    aplicar_reforma(emitente, venda, Modelo::Nfce, agora, &mut nota.payload)?;
     if digits(&venda.destinatario.documento).is_empty() && nota.valor_total >= NFCE_LIMITE_SEM_IDENTIFICACAO {
         return Err(FiscalError::validacao(
             "Para NFC-e a partir de R$ 10.000,00 a SEFAZ exige o CPF ou CNPJ do consumidor.",
@@ -420,6 +465,7 @@ pub fn montar_nfe(
 ) -> Result<NotaMontada, FiscalError> {
     validar_itens(venda)?;
     let mut nota = montar_base(emitente, venda, &emitente.serie_nfe, agora);
+    aplicar_reforma(emitente, venda, Modelo::Nfe, agora, &mut nota.payload)?;
     nota.payload.referencia = Some(referencia.to_string());
     let d = &venda.destinatario;
     let campo = |dest: &str, emit: &str, padrao: &str| take_chars(ou(ou(dest.trim(), emit.trim()), padrao), 60);
@@ -442,6 +488,7 @@ pub fn montar_nfe(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reforma::EnvioReforma;
     use chrono::TimeZone;
     use serde_json::json;
 
@@ -457,6 +504,7 @@ mod tests {
             bairro: "Umarizal".into(),
             municipio: "Belém".into(),
             uf: "pa".into(),
+            reforma: ConfigReforma::default(),
         }
     }
 
@@ -649,6 +697,131 @@ mod tests {
         assert_eq!(b.icms_base_calculo.as_deref(), Some("40.00"));
         assert_eq!(b.icms_aliquota.as_deref(), Some("19.00"));
         assert_eq!(b.icms_valor.as_deref(), Some("7.60"));
+    }
+
+    #[test]
+    fn simples_no_modo_automatico_nao_envia_ibs_cbs() {
+        // Nem depois de 2027: o leiaute do Simples (NT 2026.005) ainda não existe na API da Focus
+        let venda = Venda { itens: vec![item("Suco", 1.0, 8.0)], ..Default::default() };
+        let em_2027 = Utc.with_ymd_and_hms(2027, 3, 1, 15, 0, 0).unwrap();
+        let v = serde_json::to_value(montar_nfce(&emitente(), &venda, em_2027).unwrap().payload).unwrap();
+        assert!(v.get("ibs_cbs_base_calculo").is_none());
+        assert!(v["itens"][0].get("ibs_cbs_situacao_tributaria").is_none());
+        assert!(v["itens"][0].get("valor_total_item").is_none());
+        // Simples que optou pelo regime regular envia os grupos comuns
+        let mut e = emitente();
+        e.reforma = ConfigReforma { envio: EnvioReforma::Regular, aliquota_cbs: Some(11.2), ..Default::default() };
+        let v = serde_json::to_value(montar_nfce(&e, &venda, em_2027).unwrap().payload).unwrap();
+        assert_eq!(v["itens"][0]["ibs_cbs_situacao_tributaria"], "000");
+        assert_eq!(v["itens"][0]["cbs_aliquota"], "11.2000");
+    }
+
+    #[test]
+    fn em_2026_nenhuma_nota_leva_ibs_cbs() {
+        let venda = Venda { itens: vec![item("Prato", 1.0, 50.0)], ..Default::default() };
+        let mut e = emitente();
+        for (crt, envio) in [("1", EnvioReforma::Regular), ("3", EnvioReforma::Automatico), ("3", EnvioReforma::Regular)] {
+            e.crt = crt.into();
+            e.reforma.envio = envio;
+            let v = serde_json::to_value(montar_nfce(&e, &venda, agora()).unwrap().payload).unwrap();
+            assert!(v.get("ibs_cbs_base_calculo").is_none(), "crt {crt} {envio:?}");
+            assert!(v["itens"][0].get("ibs_cbs_situacao_tributaria").is_none());
+            assert!(v["itens"][0].get("valor_total_item").is_none());
+        }
+    }
+
+    #[test]
+    fn regime_normal_em_2027_tira_o_icms_da_base() {
+        use barerp_core::tributacao::Tributacao;
+        let mut e = emitente();
+        e.crt = "3".into();
+        e.reforma.aliquota_cbs = Some(11.2);
+        let mut prato = item("Prato", 1.0, 50.0);
+        prato.desconto = 10.0;
+        prato.tributacao = Some(Tributacao {
+            cfop: "5101".into(),
+            origem: "0".into(),
+            icms: "00".into(),
+            aliquota_icms: Some(19.0),
+            pis_cst: "01".into(),
+            cofins_cst: "01".into(),
+            ..Default::default()
+        });
+        let mut gorjeta = item("Gorjeta", 1.0, 5.0);
+        gorjeta.classificacao = "410019".into();
+        let venda = Venda { itens: vec![prato, gorjeta], ..Default::default() };
+        let em_2027 = Utc.with_ymd_and_hms(2027, 2, 10, 15, 0, 0).unwrap();
+        let nota = montar_nfce(&e, &venda, em_2027).unwrap();
+        let v = serde_json::to_value(&nota.payload).unwrap();
+        let (a, b) = (&v["itens"][0], &v["itens"][1]);
+        // Base = 40,00 − ICMS de 7,60
+        assert_eq!(a["ibs_cbs_situacao_tributaria"], "000");
+        assert_eq!(a["ibs_cbs_classificacao_tributaria"], "000001");
+        assert_eq!(a["ibs_cbs_base_calculo"], "32.40");
+        assert_eq!(a["cbs_aliquota"], "11.2000");
+        assert_eq!(a["cbs_valor"], "3.63");
+        assert_eq!(a["ibs_uf_valor"], "0.02");
+        assert_eq!(a["ibs_mun_valor"], "0.02");
+        assert_eq!(a["ibs_valor_total"], "0.04");
+        assert_eq!(a["valor_total_item"], "43.67");
+        // Gorjeta: CST 410, sem base nem alíquota
+        assert_eq!(b["ibs_cbs_classificacao_tributaria"], "410019");
+        assert!(b.get("ibs_cbs_base_calculo").is_none());
+        assert_eq!(b["valor_total_item"], "5.00");
+        // Totais = soma dos itens; o valor pago não muda
+        assert_eq!(v["ibs_cbs_base_calculo"], "32.40");
+        assert_eq!(v["cbs_valor_total"], "3.63");
+        assert_eq!(v["ibs_uf_valor_total"], "0.02");
+        assert_eq!(v["ibs_mun_valor_total"], "0.02");
+        assert_eq!(v["ibs_valor_total"], "0.04");
+        assert_eq!(v["ibs_cbs_is_valor_total"], "48.67");
+        assert_eq!(v["formas_pagamento"][0]["valor_pagamento"], "45.00");
+        assert_eq!(nota.valor_total, 45.0);
+    }
+
+    #[test]
+    fn regime_normal_em_2027_usa_a_cbs_configurada() {
+        let mut e = emitente();
+        e.crt = "3".into();
+        let venda = Venda { itens: vec![item("Prato", 2.0, 50.0)], ..Default::default() };
+        let em_2027 = Utc.with_ymd_and_hms(2027, 1, 4, 15, 0, 0).unwrap();
+        // Sem a alíquota configurada a nota não sai (a SEFAZ rejeitaria: regra UB56-20)
+        let erro = montar_nfe(&e, &venda, "r", em_2027).unwrap_err().to_string();
+        assert!(erro.contains("alíquota da CBS"), "{erro}");
+
+        e.reforma.aliquota_cbs = Some(11.2);
+        e.reforma.classificacao_padrao = "200047".into();
+        let nota = montar_nfe(&e, &venda, "r", em_2027).unwrap();
+        let v = serde_json::to_value(&nota.payload).unwrap();
+        let i = &v["itens"][0];
+        assert_eq!(i["ibs_cbs_classificacao_tributaria"], "200047");
+        assert_eq!(i["cbs_aliquota"], "11.2000");
+        assert_eq!(i["cbs_percentual_reducao_aliquota"], "40.0000");
+        assert_eq!(i["cbs_aliquota_efetiva"], "6.7200");
+        assert_eq!(i["cbs_valor"], "6.72");
+        assert_eq!(i["ibs_uf_aliquota"], "0.0500");
+        assert_eq!(i["ibs_mun_aliquota"], "0.0500");
+        assert_eq!(i["ibs_valor_total"], "0.06");
+        assert_eq!(i["valor_total_item"], "106.78");
+        assert_eq!(v["ibs_cbs_is_valor_total"], "106.78");
+        // O que o cliente paga continua sendo o preço de venda
+        assert_eq!(nota.valor_total, 100.0);
+        assert_eq!(v["formas_pagamento"][0]["valor_pagamento"], "100.00");
+    }
+
+    #[test]
+    fn classificacao_proibida_no_modelo_barra_a_nota() {
+        let mut e = emitente();
+        e.reforma.envio = EnvioReforma::Regular;
+        e.reforma.aliquota_cbs = Some(11.2);
+        let mut aparelho = item("Aparelho", 1.0, 200.0);
+        aparelho.classificacao = "200005".into(); // aceito em NF-e, não em NFC-e
+        let venda = Venda { itens: vec![aparelho], ..Default::default() };
+        let em_2027 = Utc.with_ymd_and_hms(2027, 2, 10, 15, 0, 0).unwrap();
+        assert!(montar_nfce(&e, &venda, em_2027).unwrap_err().to_string().contains("não pode ser usado em NFC-e"));
+        assert!(montar_nfe(&e, &venda, "r", em_2027).is_ok());
+        // Em 2026 a classificação nem é olhada: a nota sai como antes
+        assert!(montar_nfce(&e, &venda, agora()).is_ok());
     }
 
     #[test]

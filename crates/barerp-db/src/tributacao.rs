@@ -40,6 +40,8 @@ struct GrupoRow {
     #[sqlx(rename = "requireCest")]
     require_cest: bool,
     validated: bool,
+    #[sqlx(rename = "cClassTrib")]
+    cclasstrib: Option<String>,
 }
 
 impl From<GrupoRow> for GrupoFiscal {
@@ -60,19 +62,20 @@ impl From<GrupoRow> for GrupoFiscal {
             monofasico: r.monofasico,
             exige_cest: r.require_cest,
             validado: r.validated,
+            cclasstrib: s(r.cclasstrib),
         }
     }
 }
 
 const COLUNAS_GRUPO: &str = r#""id", "name", "description", "itemType", "cfop", "csosn", "cstIcms", CAST("aliquotaIcms" AS REAL) AS "aliquotaIcms",
-    "pisCst", "cofinsCst", "icmsSt", "monofasico", "requireCest", "validated""#;
+    "pisCst", "cofinsCst", "icmsSt", "monofasico", "requireCest", "validated", "cClassTrib""#;
 
 async fn inserir_grupo(conn: &mut SqliteConnection, g: &GrupoFiscal, ordem: i64) -> sqlx::Result<()> {
     let agora = DbTime::now();
     sqlx::query(
         r#"INSERT INTO "FiscalGroup" ("id", "name", "description", "itemType", "cfop", "csosn", "cstIcms", "aliquotaIcms",
-             "pisCst", "cofinsCst", "icmsSt", "monofasico", "requireCest", "validated", "sortOrder", "createdAt", "updatedAt")
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+             "pisCst", "cofinsCst", "icmsSt", "monofasico", "requireCest", "validated", "cClassTrib", "sortOrder", "createdAt", "updatedAt")
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
     )
     .bind(&g.id)
     .bind(g.nome.trim())
@@ -88,6 +91,7 @@ async fn inserir_grupo(conn: &mut SqliteConnection, g: &GrupoFiscal, ordem: i64)
     .bind(g.monofasico)
     .bind(g.exige_cest)
     .bind(g.validado)
+    .bind(g.cclasstrib.trim())
     .bind(ordem)
     .bind(agora)
     .bind(agora)
@@ -142,19 +146,23 @@ pub async fn salvar_grupo(db: &Db, g: &GrupoFiscal) -> DbResult<String> {
     if g.tipo_item.vendavel() && !cfop.starts_with('5') {
         return Err(DbError::rule("O CFOP de venda do grupo é de venda dentro do estado (começa com 5)."));
     }
+    let cclasstrib: String = g.cclasstrib.chars().filter(char::is_ascii_digit).collect();
+    if !cclasstrib.is_empty() && cclasstrib.len() != 6 {
+        return Err(DbError::rule("A classificação tributária do IBS/CBS (cClassTrib) tem 6 dígitos, ex.: 000001."));
+    }
     let mut tx = db.begin_write().await?;
     let id = if g.id.trim().is_empty() {
         let ordem: i64 = sqlx::query_scalar(r#"SELECT COALESCE(MAX("sortOrder"), -1) + 1 FROM "FiscalGroup""#)
             .fetch_one(&mut **tx)
             .await?;
-        let novo = GrupoFiscal { id: ids::cuid(), cfop, ..g.clone() };
+        let novo = GrupoFiscal { id: ids::cuid(), cfop, cclasstrib, ..g.clone() };
         inserir_grupo(&mut tx, &novo, ordem).await?;
         novo.id
     } else {
         let n = sqlx::query(
             r#"UPDATE "FiscalGroup" SET "name" = ?, "description" = ?, "itemType" = ?, "cfop" = ?, "csosn" = ?, "cstIcms" = ?,
                  "aliquotaIcms" = ?, "pisCst" = ?, "cofinsCst" = ?, "icmsSt" = ?, "monofasico" = ?, "requireCest" = ?,
-                 "validated" = ?, "updatedAt" = ?
+                 "validated" = ?, "cClassTrib" = ?, "updatedAt" = ?
                WHERE "id" = ?"#,
         )
         .bind(g.nome.trim())
@@ -170,6 +178,7 @@ pub async fn salvar_grupo(db: &Db, g: &GrupoFiscal) -> DbResult<String> {
         .bind(g.monofasico)
         .bind(g.exige_cest)
         .bind(g.validado)
+        .bind(&cclasstrib)
         .bind(DbTime::now())
         .bind(&g.id)
         .execute(&mut **tx)
@@ -587,6 +596,25 @@ mod tests {
         .await
         .unwrap();
         (db, id)
+    }
+
+    #[tokio::test]
+    async fn grupo_guarda_a_classificacao_do_ibs_cbs() {
+        let db = Db::open_in_memory().await.unwrap();
+        let g = GrupoFiscal { nome: "Pratos".into(), cfop: "5102".into(), cclasstrib: "200.047".into(), ..Default::default() };
+        let id = salvar_grupo(&db, &g).await.unwrap();
+        let lido = |db: Db, id: String| async move { listar_grupos(&db).await.unwrap().into_iter().find(|x| x.id == id).unwrap() };
+        assert_eq!(lido(db.clone(), id.clone()).await.cclasstrib, "200047");
+        // Alterar e limpar
+        salvar_grupo(&db, &GrupoFiscal { id: id.clone(), cclasstrib: "000001".into(), ..g.clone() }).await.unwrap();
+        assert_eq!(lido(db.clone(), id.clone()).await.cclasstrib, "000001");
+        salvar_grupo(&db, &GrupoFiscal { id: id.clone(), cclasstrib: String::new(), ..g.clone() }).await.unwrap();
+        assert_eq!(lido(db.clone(), id.clone()).await.cclasstrib, "");
+        // Tamanho errado é recusado
+        let erro = salvar_grupo(&db, &GrupoFiscal { cclasstrib: "2000".into(), ..g.clone() }).await.unwrap_err();
+        assert!(erro.to_string().contains("6 dígitos"), "{erro}");
+        // Grupos padrão nascem sem classificação (usam a padrão da configuração)
+        assert!(listar_grupos(&db).await.unwrap().iter().filter(|x| x.id != id).all(|x| x.cclasstrib.is_empty()));
     }
 
     #[tokio::test]

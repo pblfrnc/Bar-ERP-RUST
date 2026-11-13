@@ -58,6 +58,18 @@ pub struct FiscalSettings {
     pub razao_social: Option<String>,
     #[sqlx(rename = "nomeFantasia")]
     pub nome_fantasia: Option<String>,
+    /// Reforma Tributária: quando enviar IBS/CBS ("auto", "regular" ou "nunca"; vazio = "auto").
+    #[sqlx(rename = "rtEnvio", default)]
+    #[serde(default)]
+    pub rt_envio: Option<String>,
+    /// cClassTrib padrão do estabelecimento (vazio = 000001, tributação integral).
+    #[sqlx(rename = "rtClassTrib", default)]
+    #[serde(default)]
+    pub rt_class_trib: Option<String>,
+    /// Alíquota da CBS, em %, para notas a partir de 2027 (texto, como a tela manda).
+    #[sqlx(rename = "rtAliquotaCbs", default)]
+    #[serde(default)]
+    pub rt_aliquota_cbs: Option<String>,
     #[sqlx(rename = "updatedAt")]
     #[serde(default)]
     pub updated_at: Option<DbTime>,
@@ -76,6 +88,11 @@ pub struct DadosEmitente {
     pub bairro: String,
     pub municipio: String,
     pub uf: String,
+    /// "auto", "regular" ou "nunca" (vazio = "auto").
+    pub rt_envio: String,
+    pub rt_class_trib: String,
+    /// Alíquota da CBS a partir de 2027, em %. `None` = não informada ou inválida.
+    pub rt_aliquota_cbs: Option<String>,
 }
 
 impl FiscalSettings {
@@ -92,6 +109,9 @@ impl FiscalSettings {
             bairro: s(&self.bairro),
             municipio: s(&self.municipio),
             uf: s(&self.uf),
+            rt_envio: s(&self.rt_envio),
+            rt_class_trib: s(&self.rt_class_trib),
+            rt_aliquota_cbs: self.rt_aliquota_cbs.clone().filter(|a| !a.trim().is_empty()),
         }
     }
 
@@ -172,9 +192,10 @@ pub async fn salvar_config_fiscal(db: &Db, s: &FiscalSettings) -> DbResult<Fisca
         r#"INSERT INTO "FiscalSettings" (
              "id", "apiToken", "cnpj", "ie", "crt", "cscId", "cscSecret", "addressInfo", "environment",
              "serieNfce", "proximoNumeroNfce", "serieNfe", "proximoNumeroNfe",
-             "cep", "logradouro", "numero", "bairro", "municipio", "uf", "razaoSocial", "nomeFantasia", "updatedAt")
+             "cep", "logradouro", "numero", "bairro", "municipio", "uf", "razaoSocial", "nomeFantasia",
+             "rtEnvio", "rtClassTrib", "rtAliquotaCbs", "updatedAt")
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'homologacao'), COALESCE(?, '1'), COALESCE(?, 1),
-                   COALESCE(?, '1'), COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   COALESCE(?, '1'), COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT ("id") DO UPDATE SET
              "apiToken" = CASE WHEN ? THEN excluded."apiToken" ELSE "apiToken" END,
              "cnpj" = excluded."cnpj", "ie" = excluded."ie", "crt" = excluded."crt", "cscId" = excluded."cscId",
@@ -185,6 +206,8 @@ pub async fn salvar_config_fiscal(db: &Db, s: &FiscalSettings) -> DbResult<Fisca
              "cep" = excluded."cep", "logradouro" = excluded."logradouro", "numero" = excluded."numero",
              "bairro" = excluded."bairro", "municipio" = excluded."municipio", "uf" = excluded."uf",
              "razaoSocial" = excluded."razaoSocial", "nomeFantasia" = excluded."nomeFantasia",
+             "rtEnvio" = excluded."rtEnvio", "rtClassTrib" = excluded."rtClassTrib",
+             "rtAliquotaCbs" = excluded."rtAliquotaCbs",
              "updatedAt" = excluded."updatedAt""#,
     )
     .bind(CONFIG_ID)
@@ -208,6 +231,9 @@ pub async fn salvar_config_fiscal(db: &Db, s: &FiscalSettings) -> DbResult<Fisca
     .bind(&s.uf)
     .bind(&s.razao_social)
     .bind(&s.nome_fantasia)
+    .bind(&s.rt_envio)
+    .bind(&s.rt_class_trib)
+    .bind(&s.rt_aliquota_cbs)
     .bind(DbTime::now())
     .bind(token.is_some())
     .bind(csc.is_some())
@@ -1073,6 +1099,25 @@ mod tests {
 
     fn xml_com_vnf(v: &str) -> String {
         format!("<?xml version=\"1.0\"?><nfeProc><NFe><infNFe><total><ICMSTot><vNF>{v}</vNF></ICMSTot></total></infNFe></NFe></nfeProc>")
+    }
+
+    #[tokio::test]
+    async fn config_fiscal_guarda_a_reforma_tributaria() {
+        let db = Db::open_in_memory().await.unwrap();
+        let mut s = config_fiscal(&db).await.unwrap();
+        assert_eq!((s.rt_envio.clone(), s.rt_class_trib.clone(), s.rt_aliquota_cbs.clone()), (None, None, None));
+        s.rt_envio = Some("regular".into());
+        s.rt_class_trib = Some("200047".into());
+        s.rt_aliquota_cbs = Some("11,2".into());
+        salvar_config_fiscal(&db, &s).await.unwrap();
+        let lido = ler_config_fiscal(&db).await.unwrap().unwrap();
+        let e = lido.emitente();
+        assert_eq!((e.rt_envio.as_str(), e.rt_class_trib.as_str()), ("regular", "200047"));
+        assert_eq!(e.rt_aliquota_cbs.as_deref(), Some("11,2"));
+        // Alíquota em branco vira None
+        s.rt_aliquota_cbs = Some("  ".into());
+        salvar_config_fiscal(&db, &s).await.unwrap();
+        assert_eq!(ler_config_fiscal(&db).await.unwrap().unwrap().emitente().rt_aliquota_cbs, None);
     }
 
     #[tokio::test]

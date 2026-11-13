@@ -1,0 +1,1235 @@
+[
+{
+"nome": "data_previsao_entrega_bem",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "dPrevEntrega",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Data da previsão de entrega ou disponibilização do bem"
+},
+{
+"nome": "ibs_cbs_municipio",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "cMunFGIBS",
+"tipo": "Integer[7]",
+"obrigatorio": false,
+"descricao": "Informar o município de ocorrência do fato gerador do fato gerador do IBS / CBS. Campo preenchido somente quando “indPres = 5 (Operação presencial, fora do estabelecimento) ”, e não tiver endereço do destinatário (Grupo: E05) ou local de entrega (Grupo: G01)."
+},
+{
+"nome": "tipo_nota_debito",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "tpNFDebito",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Tipo de Nota de Débito. | 01 = Transferência de créditos para Cooperativas; | 02 = Anulação de Crédito por Saídas Imunes/Isentas; | 03 = Débitos de notas fiscais não processadas na apuração; | 04 = Multa e juros; | 05 = Transferência de crédito na sucessão. | 06 = Pagamento antecipado | 07 = Perda em estoque (Perecimento, Perda, Furto, Roubo) | 08 = Desenquadramento do SN"
+},
+{
+"nome": "tipo_nota_credito",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "tpNFCredito",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Tipo de Nota de Crédito. | 01 = Multa e juros | 02 = Apropriação de crédito presumido de IBS sobre o saldo devedor na ZFM (art. 450, § 1º, LC 214/25) | 03 = Retorno por recusa na entrega ou por não localização do destinatário na tentativa de entrega | 04 = Redução de valores | 05 = Transferência de crédito na sucessão | 06 = Retorno por recusa parcial na entrega"
+},
+{
+"nome": "codigo_indicador_operacao_fornecimento",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "cIndOp",
+"tipo": "Integer[6]",
+"obrigatorio": false,
+"descricao": "Código indicador do local da operação de fornecimento"
+},
+{
+"nome": "tipo_compra_governamental",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "tpEnteGov",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Para administração pública direta e suas autarquias e fundações | 1 = União | 2 = Estado | 3 = Distrito Federal | 4 = Município"
+},
+{
+"nome": "perc_reducao_aliquota_compra_governamental",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "pRedutor",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual de redução de alíquota em compra governamental"
+},
+{
+"nome": "tipo_operacao_governamental",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "tpOperGov",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Tipo de operação governamental | 1 = Fornecimento | 2 = Recebimento do pagamento, conforme fato gerador do IBS/CBS definido no Art. 10 § 2º"
+},
+{
+"nome": "chaves_acesso_dfe_anteriores",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Chave de acesso do documento fiscal anterior."
+},
+{
+"nome": "chave_dfe",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "refDFeAnt",
+"tipo": "String[44]",
+"obrigatorio": false,
+"descricao": "Chave de acesso do documento fiscal anterior"
+},
+{
+"nome": "chaves_nfe_antecipacao_pagamento",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Chaves de acesso da NF-e de antecipação de pagamento"
+},
+{
+"nome": "chave_nfe",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "refNFe",
+"tipo": "String[44]",
+"obrigatorio": false,
+"descricao": "Chave de acesso da NF-e de antecipação de pagamento"
+},
+{
+"nome": "inscricao_suframa_emitente",
+"nivel": "nota",
+"grupo": "Cabeçalho da nota",
+"tag": "ISUFEmit",
+"tipo": "String[8-9]",
+"obrigatorio": false,
+"descricao": "Inscrição do emitente da Suframa"
+},
+{
+"nome": "is_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total do imposto seletivo"
+},
+{
+"nome": "ibs_cbs_base_calculo",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vBCIBSCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total da BC do IBS e da CBS"
+},
+{
+"nome": "ibs_uf_valor_total_diferimento",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do diferimento"
+},
+{
+"nome": "ibs_uf_valor_total_devolucao",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total de devolução de tributos"
+},
+{
+"nome": "ibs_uf_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSUF",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do IBS da UF"
+},
+{
+"nome": "ibs_mun_valor_total_diferimento",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do diferimento"
+},
+{
+"nome": "ibs_mun_valor_total_devolucao",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total de devolução de tributos"
+},
+{
+"nome": "ibs_mun_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSMun",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do IBS do Município"
+},
+{
+"nome": "ibs_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do IBS"
+},
+{
+"nome": "ibs_valor_total_credito_presumido",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCredPres",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do crédito presumido"
+},
+{
+"nome": "ibs_valor_total_condicao_suspensiva",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCredPresCondSus",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do crédito presumido em condição suspensiva"
+},
+{
+"nome": "cbs_valor_total_diferimento",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do diferimento"
+},
+{
+"nome": "cbs_valor_total_devolucao",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total de devolução de tributos"
+},
+{
+"nome": "cbs_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total da CBS"
+},
+{
+"nome": "cbs_valor_total_credito_presumido",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCredPres",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do crédito presumido"
+},
+{
+"nome": "cbs_valor_total_condicao_suspensiva",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCredPresCondSus",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do crédito presumido em condição suspensiva"
+},
+{
+"nome": "ibs_valor_total_monofasico",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSMono",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total do IBS monofásico"
+},
+{
+"nome": "cbs_valor_total_monofasico",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCBSMono",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total da CBS monofásica"
+},
+{
+"nome": "ibs_valor_total_monofasico_retencao",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSMonoReten",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total do IBS monofásico sujeito a retenção"
+},
+{
+"nome": "cbs_valor_total_monofasico_retencao",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCBSMonoReten",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total da CBS monofásica sujeita a retenção"
+},
+{
+"nome": "ibs_valor_total_monofasico_retido",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSMonoRet",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total do IBS monofásico retido anteriormente"
+},
+{
+"nome": "cbs_valor_total_monofasico_retido",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCBSMonoRet",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total da CBS monofásica retida anteriormente"
+},
+{
+"nome": "ibs_valor_total_credito_estornado",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vIBSEstCred",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do IBS estornado"
+},
+{
+"nome": "cbs_valor_total_credito_estornado",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vCBSEstCred",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total da CBS estornada"
+},
+{
+"nome": "ibs_cbs_is_valor_total",
+"nivel": "total",
+"grupo": "Totais da nota",
+"tag": "vNFTot",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total da NF-e com IBS / CBS / IS"
+},
+{
+"nome": "credito_presumido_ibs_zfm_classificacao",
+"nivel": "item",
+"grupo": "Produto",
+"tag": "tpCredPresIBSZFM",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Classificação para subapuração do IBS na ZFM | 0 = Sem crédito presumido | 1 = Bens de consumo final (55%) | 2 = Bens de capital (75%) | 3 = Bens intermediários (90,25%) | 4 = Bens de informática e outros definidos em legislação (100%)"
+},
+{
+"nome": "bem_movel_usado",
+"nivel": "item",
+"grupo": "Produto",
+"tag": "indBemMovelUsado",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Indicador de fornecimento de bem móvel usado | 1 = Bem Móvel Usado"
+},
+{
+"nome": "is_situacao_tributaria",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "CSTIS",
+"tipo": "String[3]",
+"obrigatorio": true,
+"descricao": "Código da Situação Tributária do Imposto Seletivo"
+},
+{
+"nome": "is_classificacao_tributaria",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "cClassTribIS",
+"tipo": "String[6]",
+"obrigatorio": true,
+"descricao": "Código de Classificação Tributária do Imposto Seletivo"
+},
+{
+"nome": "is_base_calculo",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "vBCIS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da Base de Cálculo do Imposto Seletivo"
+},
+{
+"nome": "is_aliquota",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "pIS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota percentual do Imposto Seletivo"
+},
+{
+"nome": "is_aliquota_especifica",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "adRemIS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota do Imposto Seletivo em valor"
+},
+{
+"nome": "is_unidade_tributavel",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "uTrib",
+"tipo": "String[1-6]",
+"obrigatorio": false,
+"descricao": "Unidade de medida apropriada especificada em Lei Ordinária"
+},
+{
+"nome": "is_quantidade_tributavel",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "qTrib",
+"tipo": "Decimal[11.0-4]",
+"obrigatorio": false,
+"descricao": "Quantidade tributada com base na unidade de medida"
+},
+{
+"nome": "is_valor",
+"nivel": "item",
+"grupo": "Imposto Seletivo (IS)",
+"tag": "vIS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Imposto Seletivo calculado"
+},
+{
+"nome": "ibs_cbs_situacao_tributaria",
+"nivel": "item",
+"grupo": "IBS/CBS: situação, classificação e base",
+"tag": "CST",
+"tipo": "String[3]",
+"obrigatorio": true,
+"descricao": "Código da Situação Tributária do IBS/CBS"
+},
+{
+"nome": "ibs_cbs_classificacao_tributaria",
+"nivel": "item",
+"grupo": "IBS/CBS: situação, classificação e base",
+"tag": "cClassTrib",
+"tipo": "String[6]",
+"obrigatorio": true,
+"descricao": "Código de Classificação Tributária do IBS/CBS"
+},
+{
+"nome": "ibs_cbs_indicacao_doacao",
+"nivel": "item",
+"grupo": "IBS/CBS: situação, classificação e base",
+"tag": "indDoacao",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Indica a natureza da operação de doação, orientando a apuração e a geração de débitos ou estornos conforme o cenário. Informar quando doação. | 1 = Informar quando doação"
+},
+{
+"nome": "ibs_cbs_base_calculo",
+"nivel": "item",
+"grupo": "IBS/CBS: situação, classificação e base",
+"tag": "vBC",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Base de cálculo do IBS e CBS"
+},
+{
+"nome": "ibs_uf_aliquota",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "pIBSUF",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota do IBS de competência das UF"
+},
+{
+"nome": "ibs_uf_percentual_diferimento",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "pDif",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do diferimento"
+},
+{
+"nome": "ibs_uf_valor_diferido",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Diferimento"
+},
+{
+"nome": "ibs_uf_percentual_devolvido",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "pDevTrib",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual de devolução do tributo, conforme LC 214/25 art. 118."
+},
+{
+"nome": "ibs_uf_valor_tributo_devolvido",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do tributo devolvido (\"cashback\" de desconto na própria Nota Fiscal / Fatura)"
+},
+{
+"nome": "ibs_uf_percentual_reducao_aliquota",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "pRedAliq",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual da redução de alíquota"
+},
+{
+"nome": "ibs_uf_aliquota_efetiva",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "pAliqEfet",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota Efetiva do IBS de competência das UF que será aplicada a Base de Cálculo"
+},
+{
+"nome": "ibs_uf_valor",
+"nivel": "item",
+"grupo": "IBS da UF",
+"tag": "vIBSUF",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS de competência da UF"
+},
+{
+"nome": "ibs_mun_aliquota",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "pIBSMun",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota do IBS de competência do Município"
+},
+{
+"nome": "ibs_mun_percentual_diferimento",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "pDif",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do diferimento"
+},
+{
+"nome": "ibs_mun_valor_diferido",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Diferimento"
+},
+{
+"nome": "ibs_mun_percentual_devolvido",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "pDevTrib",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual de devolução do tributo, conforme LC 214/25 art. 118."
+},
+{
+"nome": "ibs_mun_valor_tributo_devolvido",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do tributo devolvido (\"cashback\" de desconto na própria Nota Fiscal / Fatura)"
+},
+{
+"nome": "ibs_mun_percentual_reducao_aliquota",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "pRedAliq",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual da redução de alíquota"
+},
+{
+"nome": "ibs_mun_aliquota_efetiva",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "pAliqEfet",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota Efetiva do IBS de competência das UF que será aplicada a Base de Cálculo"
+},
+{
+"nome": "ibs_mun_valor",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "vIBSMun",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS de competência do Município"
+},
+{
+"nome": "ibs_valor_total",
+"nivel": "item",
+"grupo": "IBS do Município",
+"tag": "vIBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS"
+},
+{
+"nome": "cbs_aliquota",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "pCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota da CBS"
+},
+{
+"nome": "cbs_percentual_diferimento",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "pDif",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do diferimento"
+},
+{
+"nome": "cbs_valor_diferido",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "vDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Diferimento"
+},
+{
+"nome": "cbs_percentual_devolvido",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "pDevTrib",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual de devolução do tributo, conforme LC 214/25 art. 118."
+},
+{
+"nome": "cbs_valor_tributo_devolvido",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "vDevTrib",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do tributo devolvido (\"cashback\" de desconto na própria Nota Fiscal / Fatura)"
+},
+{
+"nome": "cbs_percentual_reducao_aliquota",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "pRedAliq",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual da redução de alíquota"
+},
+{
+"nome": "cbs_aliquota_efetiva",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "pAliqEfet",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota Efetiva do IBS de competência das UF que será aplicada a Base de Cálculo"
+},
+{
+"nome": "alczfm_cbs_tipo_aplicacao",
+"nivel": "item",
+"grupo": "CBS alíquota zero em ALC/ZFM",
+"tag": "tpALCZFMCBS",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Tipo de aplicação da alíquota zero da CBS. | 1 = Quando o fornecedor e o destinatário estiverem localizados em área incentivada, a operação estiver amparada por alíquota zero da CBS e não se tratar de operação industrial com processo aprovado na Suframa para o item | 2 = Quando o fornecedor e o destinatário estiverem localizados em área incentivada, a operação estiver amparada por alíquota zero da CBS e se tratar de operação industrial com processo aprovado na Suframa para o item"
+},
+{
+"nome": "alczfm_cbs_numero_processo_suframa",
+"nivel": "item",
+"grupo": "CBS alíquota zero em ALC/ZFM",
+"tag": "nProcSuframa",
+"tipo": "String[8-12]",
+"obrigatorio": false,
+"descricao": "Número do processo na Suframa para o item comercializado."
+},
+{
+"nome": "alczfm_cbs_aliquota_efetiva",
+"nivel": "item",
+"grupo": "CBS alíquota zero em ALC/ZFM",
+"tag": "pAliqEfetRegCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota efetiva de referência da CBS aplicável à operação fora de áreas ou regimes incentivados."
+},
+{
+"nome": "alczfm_cbs_valor_efetivo",
+"nivel": "item",
+"grupo": "CBS alíquota zero em ALC/ZFM",
+"tag": "vTribRegCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS calculado para a operação fora de áreas ou regimes incentivado"
+},
+{
+"nome": "cbs_valor",
+"nivel": "item",
+"grupo": "CBS",
+"tag": "vCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS"
+},
+{
+"nome": "ibs_cbs_situacao_tributaria_regular",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "CSTReg",
+"tipo": "String[3]",
+"obrigatorio": false,
+"descricao": "Código da Situação Tributária do IBS e CBS"
+},
+{
+"nome": "ibs_cbs_classificacao_tributaria_regular",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "cClassTribReg",
+"tipo": "String[6]",
+"obrigatorio": false,
+"descricao": "Código de Classificação Tributária do IBS e CBS"
+},
+{
+"nome": "ibs_aliquota_efetiva_regular_uf",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "pAliqEfetRegIBSUF",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Valor da alíquota do IBS da UF"
+},
+{
+"nome": "ibs_valor_tributo_regular_uf",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "vTribRegIBSUF",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo do IBS da UF"
+},
+{
+"nome": "ibs_aliquota_efetiva_regular_municipio",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "pAliqEfetRegIBSMun",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Valor da alíquota do IBS do Município"
+},
+{
+"nome": "ibs_valor_tributo_regular_municipio",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "vTribRegIBSMun",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo do IBS do Município"
+},
+{
+"nome": "cbs_aliquota_efetiva_regular",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "pAliqEfetRegCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Valor da alíquota da CBS"
+},
+{
+"nome": "cbs_valor_tributo_regular",
+"nivel": "item",
+"grupo": "Tributação regular",
+"tag": "vTribRegCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo da CBS"
+},
+{
+"nome": "ibs_aliquota_competencia_uf",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "pAliqIBSUF",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota do IBS de competência do Estado"
+},
+{
+"nome": "ibs_valor_tributo_calculado_uf",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "vTribIBSUF",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo do IBS da UF calculado"
+},
+{
+"nome": "ibs_aliquota_competencia_municipio",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "pAliqIBSMun",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota do IBS de competência do Município"
+},
+{
+"nome": "ibs_valor_tributo_calculado_municipio",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "vTribIBSMun",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo do IBS do Município calculado"
+},
+{
+"nome": "cbs_aliquota_compra_governamental",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "pAliqCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota da CBS"
+},
+{
+"nome": "cbs_valor_tributo_calculado",
+"nivel": "item",
+"grupo": "Compra governamental (tributo calculado)",
+"tag": "vTribCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Tributo da CBS calculado"
+},
+{
+"nome": "mono_base_calculo_quantidade_tributada",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "qBCMono",
+"tipo": "Decimal[11.0-4]",
+"obrigatorio": false,
+"descricao": "Quantidade tributada na monofasia"
+},
+{
+"nome": "mono_ibs_aliquota_ad_rem",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemIBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem do IBS"
+},
+{
+"nome": "mono_cbs_aliquota_ad_rem",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem da CBS"
+},
+{
+"nome": "mono_ibs_valor",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vIBSMono",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS monofásico"
+},
+{
+"nome": "mono_cbs_valor",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vCBSMono",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS monofásica"
+},
+{
+"nome": "mono_base_calculo_quantidade_tributada_retencao",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "qBCMonoReten",
+"tipo": "Decimal[11.0-4]",
+"obrigatorio": false,
+"descricao": "Quantidade tributada sujeita à retenção na monofasia"
+},
+{
+"nome": "mono_ibs_aliquota_retencao",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemIBSReten",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem do IBS sujeito a retenção"
+},
+{
+"nome": "mono_ibs_valor_retencao",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vIBSMonoReten",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS monofásico sujeito a retenção"
+},
+{
+"nome": "mono_cbs_aliquota_retencao",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemCBSReten",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem da CBS sujeito a retenção"
+},
+{
+"nome": "mono_cbs_valor_retencao",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vCBSMonoReten",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS monofásica sujeita a retenção"
+},
+{
+"nome": "mono_base_calculo_quantidade_retida_anteriormente",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "qBCMonoRet",
+"tipo": "Decimal[11.0-4]",
+"obrigatorio": false,
+"descricao": "Quantidade tributada retida anteriormente"
+},
+{
+"nome": "mono_ibs_aliquota_retida_anteriormente",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemIBSRet",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem do IBS retido anteriormente"
+},
+{
+"nome": "mono_ibs_valor_retido_anteriormente",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vIBSMonoRet",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS retido anteriormente"
+},
+{
+"nome": "mono_cbs_aliquota_retida_anteriormente",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "adRemCBSRet",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Alíquota ad rem da CBS retida anteriormente"
+},
+{
+"nome": "mono_cbs_valor_retido_anteriormente",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vCBSMonoRet",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS retida anteriormente"
+},
+{
+"nome": "mono_ibs_percentual_diferido",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "pDifIBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do diferimento do imposto monofásico."
+},
+{
+"nome": "mono_ibs_valor_diferido",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vIBSMonoDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS mono diferido."
+},
+{
+"nome": "mono_cbs_percentual_diferido",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "pDifCBS",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do diferimento do imposto monofásico"
+},
+{
+"nome": "mono_cbs_valor_diferido",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vCBSMonoDif",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS Mono diferido."
+},
+{
+"nome": "mono_total_ibs_item",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vTotIBSMonoItem",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total de IBS Monofásico."
+},
+{
+"nome": "mono_total_cbs_item",
+"nivel": "item",
+"grupo": "Monofasia de IBS/CBS",
+"tag": "vTotCBSMonoItem",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Total da CBS Monofásica."
+},
+{
+"nome": "ibs_valor_transferido",
+"nivel": "item",
+"grupo": "Transferência de crédito",
+"tag": "vIBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS a ser transferido"
+},
+{
+"nome": "cbs_valor_transferido",
+"nivel": "item",
+"grupo": "Transferência de crédito",
+"tag": "vCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS a ser transferida"
+},
+{
+"nome": "data_competencia_apuracao",
+"nivel": "item",
+"grupo": "Ajuste de competência",
+"tag": "competApur",
+"tipo": "String[7]",
+"obrigatorio": false,
+"descricao": "Ano e mês referência do período de apuração (AAAA-MM)"
+},
+{
+"nome": "ibs_valor_ajuste_competencia",
+"nivel": "item",
+"grupo": "Ajuste de competência",
+"tag": "vIBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS do ajuste de competência"
+},
+{
+"nome": "cbs_valor_ajuste_competencia",
+"nivel": "item",
+"grupo": "Ajuste de competência",
+"tag": "vCBS",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS do ajuste de competência"
+},
+{
+"nome": "ibs_valor_estorno_credito",
+"nivel": "item",
+"grupo": "Estorno de crédito",
+"tag": "vIBSEstCred",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do IBS a ser estornado"
+},
+{
+"nome": "cbs_valor_estorno_credito",
+"nivel": "item",
+"grupo": "Estorno de crédito",
+"tag": "vCBSEstCred",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da CBS a ser estornada"
+},
+{
+"nome": "credito_presumido_oper_base_calculo",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "vBCCredPres",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor da Base de Cálculo do Crédito Presumido da Operação"
+},
+{
+"nome": "credito_presumido_oper_codigo_classificacao",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "cCredPres",
+"tipo": "Integer[2]",
+"obrigatorio": false,
+"descricao": "Código de Classificação do Crédito Presumido"
+},
+{
+"nome": "ibs_percentual_credito_presumido",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "pCredPres",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do Crédito Presumido"
+},
+{
+"nome": "ibs_valor_credito_presumido",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "vCredPres",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Crédito Presumido"
+},
+{
+"nome": "ibs_valor_condicao_suspensiva",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "vCredPresCondSus",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Crédito Presumido em condição suspensiva"
+},
+{
+"nome": "cbs_credito_percentual",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "pCredPres",
+"tipo": "Decimal[3.2-4]",
+"obrigatorio": false,
+"descricao": "Percentual do Crédito Presumido"
+},
+{
+"nome": "cbs_valor_credito_presumido",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "vCredPres",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Crédito Presumido"
+},
+{
+"nome": "cbs_valor_condicao_suspensiva",
+"nivel": "item",
+"grupo": "Crédito presumido da operação",
+"tag": "vCredPresCondSus",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do Crédito Presumido em condição suspensiva"
+},
+{
+"nome": "credito_presumido_zfm_competencia",
+"nivel": "item",
+"grupo": "Crédito presumido de IBS na ZFM",
+"tag": "competApur",
+"tipo": "String[7]",
+"obrigatorio": false,
+"descricao": "Ano e mês referência do período de apuração (AAAA-MM)"
+},
+{
+"nome": "credito_presumido_zfm_classificacao",
+"nivel": "item",
+"grupo": "Crédito presumido de IBS na ZFM",
+"tag": "tpCredPresIBSZFM",
+"tipo": "",
+"obrigatorio": false,
+"descricao": "Classificação de acordo com o art. 450, § 1º, da LC 214/25 para o cálculo do crédito presumido na ZFM | 0 = Sem crédito presumido | 1 = Bens de consumo final (55%) | 2 = Bens de capital (75%) | 3 = Bens intermediários (90,25%) | 4 = Bens de informática e outros definidos em legislação (100%)"
+},
+{
+"nome": "credito_presumido_zfm_valor",
+"nivel": "item",
+"grupo": "Crédito presumido de IBS na ZFM",
+"tag": "vCredPresIBSZFM",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor do crédito presumido calculado sobre o saldo devedor apurado"
+},
+{
+"nome": "valor_total_item",
+"nivel": "item",
+"grupo": "Total do item e documento referenciado",
+"tag": "vItem",
+"tipo": "Decimal[13.2]",
+"obrigatorio": false,
+"descricao": "Valor total do Item, correspondente à sua participação no total da nota. A soma dos itens deverá corresponder ao total da nota."
+},
+{
+"nome": "chave_acesso_dfe_referenciado",
+"nivel": "item",
+"grupo": "Total do item e documento referenciado",
+"tag": "chaveAcesso",
+"tipo": "String[44]",
+"obrigatorio": false,
+"descricao": "Chave de acesso do DF-e referenciado"
+},
+{
+"nome": "numero_item_dfe_referenciado",
+"nivel": "item",
+"grupo": "Total do item e documento referenciado",
+"tag": "nItem",
+"tipo": "String[3]",
+"obrigatorio": false,
+"descricao": "Número do item do documento referenciado"
+}
+]

@@ -1,0 +1,11 @@
+[package]
+name = "barerp-conhecimento"
+description = "Base de conhecimento da Reforma Tributária (IBS/CBS/IS na API da Focus NFe) com busca embutida, sem rede"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0.217", features = ["derive"] }
+serde_json = "1.0.135"

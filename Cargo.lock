@@ -673,6 +673,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "barerp-conhecimento"
+version = "2.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "barerp-core"
 version = "2.1.0"
 dependencies = [
@@ -708,6 +716,7 @@ dependencies = [
 name = "barerp-fiscal"
 version = "2.1.0"
 dependencies = [
+ "barerp-conhecimento",
  "barerp-core",
  "chrono",
  "quick-xml 0.37.5",

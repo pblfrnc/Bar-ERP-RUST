@@ -630,3 +630,26 @@ async fn xml_emitida_do_cofre_ou_da_focus() {
     let r = super::chamar(&st, "POST", "/emit-nfce", super::Corpo::Json(json!({ "items": [] }))).await;
     assert_eq!((r.status, r.erro().as_str()), (400, "Nenhum item adicionado para a nota."));
 }
+
+#[test]
+fn configuracao_da_reforma_chega_ao_emissor() {
+    use barerp_fiscal::EnvioReforma;
+    let cfg = FiscalSettings {
+        crt: Some("3".into()),
+        rt_envio: Some("regular".into()),
+        rt_class_trib: Some("200.047".into()),
+        rt_aliquota_cbs: Some(" 11,2 ".into()),
+        ..Default::default()
+    };
+    let r = super::emitente(&cfg).reforma;
+    assert_eq!(r.envio, EnvioReforma::Regular);
+    assert_eq!(r.classificacao_padrao, "200047");
+    assert_eq!(r.aliquota_cbs, Some(11.2));
+    // Sem nada configurado: automático, classificação e alíquota em branco
+    let r = super::emitente(&FiscalSettings::default()).reforma;
+    assert_eq!(r.envio, EnvioReforma::Automatico);
+    assert!(r.classificacao_padrao.is_empty());
+    assert_eq!(r.aliquota_cbs, None);
+    let lixo = FiscalSettings { rt_aliquota_cbs: Some("abc".into()), ..Default::default() };
+    assert_eq!(super::emitente(&lixo).reforma.aliquota_cbs, None);
+}

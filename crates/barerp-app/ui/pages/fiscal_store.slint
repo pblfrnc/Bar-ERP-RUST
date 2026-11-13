@@ -229,6 +229,10 @@ export global FiscalStore {
     in-out property <string> cfg-cnpj;
     in-out property <string> cfg-ie;
     in-out property <string> cfg-crt;
+    // Reforma Tributária: "auto", "regular" ou "nunca"; classificação padrão; alíquota da CBS a partir de 2027
+    in-out property <string> cfg-rt-envio: "auto";
+    in-out property <string> cfg-rt-classtrib;
+    in-out property <string> cfg-rt-cbs;
     in-out property <string> cfg-csc-id;
     in-out property <string> cfg-csc;
     in-out property <string> cfg-ambiente: "homologacao";

@@ -59,6 +59,7 @@ export global TributacaoStore {
     in-out property <string> gr-aliquota;
     in-out property <string> gr-pis;
     in-out property <string> gr-cofins;
+    in-out property <string> gr-cclasstrib;   // classificação do IBS/CBS (Reforma Tributária)
     in-out property <bool> gr-st;
     in-out property <bool> gr-mono;
     in-out property <bool> gr-cest;
@@ -384,6 +385,11 @@ component EditarGrupo inherits FxSheet {
                 FxField { horizontal-stretch: 1; label: "CST PIS"; FxInput { text <=> TributacaoStore.gr-pis; mono: true; placeholder: "07"; } }
                 FxField { horizontal-stretch: 1; label: "CST COFINS"; FxInput { text <=> TributacaoStore.gr-cofins; mono: true; placeholder: "07"; } }
                 FxField { horizontal-stretch: 1; label: "ALÍQUOTA ICMS % (NORMAL)"; FxInput { text <=> TributacaoStore.gr-aliquota; mono: true; placeholder: "—"; } }
+            }
+            if TributacaoStore.gr-tipo < 2: HorizontalLayout {
+                spacing: 12px;
+                FxField { horizontal-stretch: 1; label: "IBS/CBS: CLASSIFICAÇÃO (cClassTrib)"; FxInput { text <=> TributacaoStore.gr-cclasstrib; mono: true; placeholder: "Padrão das Configurações"; } }
+                FxField { horizontal-stretch: 2; label: ""; Text { text: "Reforma Tributária. 6 dígitos, ex.: 000001 (tributação integral) ou 200047 (bares e restaurantes). Em branco usa a classificação padrão das Configurações Fiscais."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; vertical-alignment: center; } }
             }
             if TributacaoStore.gr-tipo < 2: Interruptor {
                 text: "Substituição tributária (ICMS-ST já retido na compra)";

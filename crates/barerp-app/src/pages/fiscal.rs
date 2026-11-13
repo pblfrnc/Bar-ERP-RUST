@@ -1009,6 +1009,10 @@ fn carregar_config(ctx: &AppCtx) {
         s.set_cfg_cnpj(t("cnpj"));
         s.set_cfg_ie(t("ie"));
         s.set_cfg_crt(t("crt"));
+        let envio = texto(&d, "rtEnvio");
+        s.set_cfg_rt_envio(if envio.is_empty() { "auto".into() } else { envio.into() });
+        s.set_cfg_rt_classtrib(t("rtClassTrib"));
+        s.set_cfg_rt_cbs(t("rtAliquotaCbs"));
         s.set_cfg_csc_id(t("cscId"));
         s.set_cfg_csc(t("cscSecret"));
         let amb = texto(&d, "environment");
@@ -1082,6 +1086,9 @@ fn json_config(s: &FiscalStore<'_>) -> Value {
         "cnpj": s.get_cfg_cnpj().as_str(),
         "ie": s.get_cfg_ie().as_str(),
         "crt": s.get_cfg_crt().as_str(),
+        "rtEnvio": s.get_cfg_rt_envio().as_str(),
+        "rtClassTrib": s.get_cfg_rt_classtrib().trim(),
+        "rtAliquotaCbs": s.get_cfg_rt_cbs().trim(),
         "cscId": s.get_cfg_csc_id().as_str(),
         "cscSecret": s.get_cfg_csc().as_str(),
         "environment": s.get_cfg_ambiente().as_str(),

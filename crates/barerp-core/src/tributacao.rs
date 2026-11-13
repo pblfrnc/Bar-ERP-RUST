@@ -156,6 +156,10 @@ pub struct GrupoFiscal {
     pub exige_cest: bool,
     /// O contador conferiu a tributação deste grupo.
     pub validado: bool,
+    /// Classificação tributária do IBS/CBS (cClassTrib, 6 dígitos) dos produtos do grupo. Vazio = a padrão do
+    /// estabelecimento, das Configurações Fiscais.
+    #[serde(default)]
+    pub cclasstrib: String,
 }
 
 impl GrupoFiscal {

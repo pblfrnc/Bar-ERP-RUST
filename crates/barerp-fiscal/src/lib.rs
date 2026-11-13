@@ -13,6 +13,7 @@ pub mod focus;
 pub mod num;
 pub mod payload;
 pub mod publico;
+pub mod reforma;
 pub mod xml;
 
 pub use chave::{modelo_da_nota, parse_chave_acesso, ChaveAcesso};
@@ -30,4 +31,5 @@ pub use payload::{
     codigo_forma_pagamento, montar_nfce, montar_nfe, ratear_desconto, referencia_nfce, referencia_nfe, Destinatario,
     Emitente, FocusPayload, ItemNota, Modelo, NotaMontada, Venda,
 };
+pub use reforma::{ConfigReforma, EnvioReforma};
 pub use xml::{ler_nfe_xml, parece_xml_nfe, valor_nf, EmitenteXml, ItemXml, NfeXml};

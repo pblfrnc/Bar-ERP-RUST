@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS "FiscalGroup" (
     "monofasico" BOOLEAN NOT NULL DEFAULT false,
     "requireCest" BOOLEAN NOT NULL DEFAULT false,
     "validated" BOOLEAN NOT NULL DEFAULT false,
+    "cClassTrib" TEXT,
     "sortOrder" INTEGER NOT NULL DEFAULT 0,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL
@@ -246,6 +247,9 @@ CREATE TABLE IF NOT EXISTS "FiscalSettings" (
     "cscId" TEXT,
     "cscSecret" TEXT,
     "addressInfo" TEXT,
+    "rtEnvio" TEXT,
+    "rtClassTrib" TEXT,
+    "rtAliquotaCbs" TEXT,
     "updatedAt" DATETIME NOT NULL
 );
 CREATE TABLE IF NOT EXISTS "NotaRecebida" (

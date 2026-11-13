@@ -22,7 +22,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use barerp_db::notas::{self, FiscalSettings};
 use barerp_db::Db;
-use barerp_fiscal::{Ambiente, Emitente, FiscalError, FocusClient};
+use barerp_fiscal::{Ambiente, ConfigReforma, Emitente, EnvioReforma, FiscalError, FocusClient};
 use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
@@ -314,6 +314,12 @@ fn emitente(cfg: &FiscalSettings) -> Emitente {
         bairro: e.bairro,
         municipio: e.municipio,
         uf: e.uf,
+        reforma: ConfigReforma {
+            envio: EnvioReforma::da_config(&e.rt_envio),
+            classificacao_padrao: e.rt_class_trib.chars().filter(char::is_ascii_digit).collect(),
+            // A tela aceita vírgula decimal ("11,2")
+            aliquota_cbs: e.rt_aliquota_cbs.and_then(|a| a.trim().replace(',', ".").parse::<f64>().ok()),
+        },
     }
 }
 

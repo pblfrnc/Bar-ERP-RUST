@@ -237,6 +237,37 @@ export component ConfiguracoesFiscais inherits Rectangle {
             }
 
             Bloco {
+                icone: FiscalIcons.file-text; titulo: "Reforma Tributária (IBS e CBS)"; selo: "IBS/CBS"; cor: FxCor.verde;
+                Dica { text: "Até 31/12/2026 as notas saem sem IBS e CBS, em qualquer opção. A partir de 01/01/2027, no modo automático o Regime Normal passa a destacar IBS e CBS; o Simples Nacional ainda não envia, porque o leiaute próprio do Simples (NT 2026.005) não está disponível na Focus NFe. O regime vem do CRT acima. O MEI não informa IBS/CBS."; }
+                FxField {
+                    label: "ENVIO DE IBS/CBS NAS NOTAS";
+                    HorizontalLayout {
+                        spacing: 10px;
+                        FxOpcao { text: "Automático"; cor: FxCor.verde; ativo: FiscalStore.cfg-rt-envio != "regular" && FiscalStore.cfg-rt-envio != "nunca"; clicked => { FiscalStore.cfg-rt-envio = "auto"; } }
+                        FxOpcao { text: "Regime regular (inclusive Simples)"; cor: FxCor.azul; ativo: FiscalStore.cfg-rt-envio == "regular"; clicked => { FiscalStore.cfg-rt-envio = "regular"; } }
+                        FxOpcao { text: "Não enviar"; cor: FxCor.ambar; ativo: FiscalStore.cfg-rt-envio == "nunca"; clicked => { FiscalStore.cfg-rt-envio = "nunca"; } }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 14px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        FxLabel { text: "CLASSIFICAÇÃO PADRÃO (cClassTrib)"; }
+                        FxInput { text <=> FiscalStore.cfg-rt-classtrib; placeholder: "000001"; mono: true; }
+                        Dica { text: "Vale para os produtos cujo grupo tributário não informa outra. 000001 = tributação integral; 200047 = bares e restaurantes (redução de 40%). Confirme com a contabilidade."; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        FxLabel { text: "ALÍQUOTA DA CBS A PARTIR DE 2027 (%)"; }
+                        FxInput { text <=> FiscalStore.cfg-rt-cbs; placeholder: "Ex: 11,2"; mono: true; }
+                        Dica { text: "A alíquota de 2027 depende de resolução do Senado. Sem ela, a partir de 01/01/2027 a nota com IBS/CBS não é emitida."; }
+                    }
+                }
+            }
+
+            Bloco {
                 icone: FiscalIcons.file-text; titulo: "Sequência & Numeração da NF-e (Modelo 55 — DANFE Saída)"; selo: "MODELO 55"; cor: FxCor.azul;
                 Dica { text: "Configure a série e o próximo número para emissão de NF-e padrão na Focus NFe e SEFAZ."; }
                 HorizontalLayout {

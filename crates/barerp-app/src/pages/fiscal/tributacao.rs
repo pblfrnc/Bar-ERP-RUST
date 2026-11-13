@@ -300,6 +300,7 @@ fn grupo_editar(ctx: &AppCtx, id: &str) {
     s.set_gr_aliquota(g.aliquota_icms.map(|a| a.to_string().replace('.', ",")).unwrap_or_default().into());
     s.set_gr_pis(g.pis_cst.into());
     s.set_gr_cofins(g.cofins_cst.into());
+    s.set_gr_cclasstrib(g.cclasstrib.into());
     s.set_gr_st(g.substituicao);
     s.set_gr_mono(g.monofasico);
     s.set_gr_cest(g.exige_cest);
@@ -342,6 +343,7 @@ fn grupo_salvar(ctx: &AppCtx) {
         monofasico: vendavel && s.get_gr_mono(),
         exige_cest: vendavel && s.get_gr_cest(),
         validado: s.get_gr_validado(),
+        cclasstrib: campo(s.get_gr_cclasstrib()),
     };
     s.set_gr_salvando(true);
     s.set_gr_erro(SharedString::new());

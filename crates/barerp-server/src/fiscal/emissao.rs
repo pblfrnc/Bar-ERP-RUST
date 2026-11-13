@@ -49,6 +49,7 @@ fn venda_do_corpo(body: &Value) -> Venda {
                     codigo: txt(i, "code"),
                     cest: txt(i, "cest"),
                     tributacao: None,
+                    classificacao: String::new(),
                 })
                 .collect()
         })
@@ -110,6 +111,8 @@ async fn aplicar_motor(st: &FiscalState, cfg: &FiscalSettings, body: &Value, ven
             t.cfop = trib::cfop_interestadual(&t.cfop);
         }
         item.tributacao = Some(t);
+        // Classificação do IBS/CBS do grupo; sem grupo (ou grupo sem código) vale a padrão da configuração
+        item.classificacao = grupo.map(|g| g.cclasstrib.trim().to_string()).unwrap_or_default();
     }
     Ok(())
 }
