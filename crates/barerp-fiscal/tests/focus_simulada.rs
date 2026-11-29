@@ -467,11 +467,11 @@ async fn xml_recebida_pelo_endpoint_legado() {
     let chave = "15260936275163000124550020000000011794431341";
     Mock::given(method("GET"))
         .and(path(format!("/v2/nfes_recebidas/{chave}/xml")))
-        .respond_with(ResponseTemplate::new(200).set_body_string("<nfeProc/>"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<nfeProc><NFe><infNFe/></NFe></nfeProc>"))
         .mount(&server)
         .await;
     let r = cliente(&server).await.baixar_xml_recebida(chave).await.unwrap();
-    assert_eq!((r.xml.as_deref(), r.dados), (Some("<nfeProc/>"), None));
+    assert_eq!((r.xml.as_deref(), r.dados), (Some("<nfeProc><NFe><infNFe/></NFe></nfeProc>"), None));
 }
 
 #[tokio::test]

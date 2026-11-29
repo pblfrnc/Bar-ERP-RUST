@@ -592,8 +592,10 @@ impl NotaRecebida {
     }
 }
 
+/// Mesma regra de `barerp_fiscal::parece_xml_nfe`: só a nota completa tem o `infNFe`. O resumo `resNFe`
+/// (que também começa com `<?xml`) não conta como XML baixado, para a nota continuar "XML pendente".
 fn xml_completo(xml: &str) -> bool {
-    xml.len() > 50 && (xml.contains("<nfeProc") || xml.contains("<NFe") || xml.starts_with("<?xml"))
+    xml.contains("<infNFe") || xml.contains(":infNFe")
 }
 
 /// `vNF` do XML (do `ICMSTot` da nota completa ou do resumo `resNFe`). Aceita o XML guardado como

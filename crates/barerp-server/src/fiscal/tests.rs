@@ -458,7 +458,7 @@ async fn fechamento_do_mes_sem_xml_inventado() {
     notas::gravar_recebida(&a.db, &recebida, None).await.unwrap();
     Mock::given(method("GET"))
         .and(path("/arquivos/a.xml"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("<nfeProc>NFCe A</nfeProc>"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<nfeProc><NFe><infNFe>NFCe A</infNFe></NFe></nfeProc>"))
         .mount(&a.focus)
         .await;
 

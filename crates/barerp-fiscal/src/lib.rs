@@ -32,4 +32,4 @@ pub use payload::{
     Emitente, FocusPayload, ItemNota, Modelo, NotaMontada, Venda,
 };
 pub use reforma::{ConfigReforma, EnvioReforma};
-pub use xml::{ler_nfe_xml, parece_xml_nfe, valor_nf, EmitenteXml, ItemXml, NfeXml};
+pub use xml::{eh_resumo_nfe, ler_nfe_xml, parece_xml_nfe, texto_do_xml, valor_nf, EmitenteXml, ItemXml, NfeXml};

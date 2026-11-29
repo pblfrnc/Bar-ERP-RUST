@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use barerp_db::importacao::{self, FornecedorNfe, ImportacaoXml};
 use barerp_db::notas::{self, FiltroRecebidas, LadoCofre, RegistroRecebida};
-use barerp_fiscal::{ler_nfe_xml, parece_xml_nfe, parse_chave_acesso, NfeXml, XmlRecebida};
+use barerp_fiscal::{ler_nfe_xml, parece_xml_nfe, parse_chave_acesso, texto_do_xml, NfeXml, XmlRecebida};
 use serde_json::{json, Value};
 
 use super::{agendador, agora_iso, opt, so_digitos, txt, FiscalState};
@@ -96,8 +96,11 @@ pub(super) async fn import_xml(State(st): State<FiscalState>, mut m: Multipart) 
     let Some(bytes) = arquivo else {
         return Err(ApiError::bad_request("Nenhum arquivo enviado."));
     };
-    let xml = String::from_utf8_lossy(&bytes).into_owned();
-    let n = ler_nfe_xml(&xml).map_err(|_| ApiError::bad_request("O arquivo não parece ser um XML válido de NF-e."))?;
+    let xml = texto_do_xml(&bytes);
+    let n = ler_nfe_xml(&xml).map_err(|e| match e {
+        barerp_fiscal::FiscalError::Validacao(m) if !m.starts_with("XML de NF-e inválido") => ApiError::bad_request(m),
+        _ => ApiError::bad_request("O arquivo não parece ser um XML válido de NF-e."),
+    })?;
 
     let fornecedor_id = importacao::upsert_fornecedor_nfe(&st.db, &fornecedor_do_xml(&n)).await?;
     let data_emissao = n.data_emissao.clone().unwrap_or_else(agora_iso);

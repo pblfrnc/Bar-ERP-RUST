@@ -79,8 +79,37 @@ pub struct NfeXml {
 }
 
 /// O texto é um XML de NF-e completo (e não só o resumo)?
+///
+/// Só a nota completa tem o `infNFe` (com ou sem prefixo de namespace). Antes bastava começar com
+/// `<?xml`, e o resumo `resNFe` (que a SEFAZ libera antes da nota) e até XML de erro passavam por nota
+/// baixada — e a conferência depois dizia que o arquivo "não parece ser um XML válido de NF-e".
 pub fn parece_xml_nfe(texto: &str) -> bool {
-    texto.contains("<nfeProc") || texto.contains("<NFe") || texto.starts_with("<?xml")
+    texto.contains("<infNFe") || texto.contains(":infNFe")
+}
+
+/// O texto é só o resumo da nota (`resNFe`), sem os itens?
+pub fn eh_resumo_nfe(texto: &str) -> bool {
+    !parece_xml_nfe(texto) && texto.contains("resNFe")
+}
+
+/// Texto do arquivo XML: tira o BOM e aceita UTF-16 e ISO-8859-1 (Latin-1), que alguns emissores ainda
+/// usam. Sem isso os acentos viravam "�" e um arquivo UTF-16 nem era reconhecido como NF-e.
+pub fn texto_do_xml(bytes: &[u8]) -> String {
+    let utf16 = |b: &[u8], le: bool| {
+        let u: Vec<u16> =
+            b.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        String::from_utf16_lossy(&u)
+    };
+    match bytes {
+        [0xEF, 0xBB, 0xBF, resto @ ..] => String::from_utf8_lossy(resto).into_owned(),
+        [0xFF, 0xFE, resto @ ..] => utf16(resto, true),
+        [0xFE, 0xFF, resto @ ..] => utf16(resto, false),
+        _ => match std::str::from_utf8(bytes) {
+            Ok(t) => t.to_string(),
+            // não é UTF-8: Latin-1, em que cada byte é o próprio caractere
+            Err(_) => bytes.iter().map(|&b| b as char).collect(),
+        },
+    }
 }
 
 #[derive(Default)]
@@ -142,7 +171,11 @@ fn ler(xml: &str) -> Result<Leitura, FiscalError> {
                 pilha.pop();
             }
             Event::Text(t) => {
-                let texto = t.unescape().map_err(invalido)?.into_owned();
+                // um "&" solto ou entidade de HTML (&nbsp;) no nome do produto não derruba a nota inteira
+                let texto = match t.unescape() {
+                    Ok(v) => v.into_owned(),
+                    Err(_) => String::from_utf8_lossy(&t).trim().to_string(),
+                };
                 guardar(&mut l, &pilha, inf, texto);
             }
             Event::CData(t) => {
@@ -228,8 +261,13 @@ fn guardar(l: &mut Leitura, pilha: &[String], inf: Option<usize>, texto: String)
 
 /// Lê um XML de NF-e (`nfeProc` autorizado ou só a `NFe`).
 pub fn ler_nfe_xml(xml: &str) -> Result<NfeXml, FiscalError> {
-    let l = ler(xml)?;
+    let l = ler(xml.trim_start_matches('\u{feff}'))?;
     if !l.achou_inf {
+        if eh_resumo_nfe(xml) {
+            return Err(FiscalError::validacao(
+                "Este XML é só o resumo da nota: a SEFAZ ainda não liberou o XML completo, com os itens. Aguarde alguns instantes e tente de novo, ou importe o arquivo .xml enviado pelo fornecedor.",
+            ));
+        }
         return Err(FiscalError::validacao("O arquivo não parece ser um XML válido de NF-e."));
     }
     let mut emitente = l.emit;
@@ -372,10 +410,47 @@ mod tests {
         let res = r#"<resNFe versao="1.01"><chNFe>1</chNFe><vNF>123.45</vNF></resNFe>"#;
         assert_eq!(valor_nf(res), Some(123.45));
         assert!(!parece_xml_nfe(res));
+        assert!(ler_nfe_xml(res).unwrap_err().to_string().contains("só o resumo"));
         assert_eq!(
-            ler_nfe_xml(res).unwrap_err().to_string(),
+            ler_nfe_xml("<?xml version=\"1.0\"?><produtos><p>1</p></produtos>").unwrap_err().to_string(),
             "O arquivo não parece ser um XML válido de NF-e."
         );
         assert!(ler_nfe_xml("<a><b></a>").is_err());
+    }
+
+    #[test]
+    fn resumo_com_prologo_nao_passa_por_nota_completa() {
+        // é assim que a Focus devolve enquanto a SEFAZ não liberou o XML completo
+        let res = r#"<?xml version="1.0" encoding="UTF-8"?><resNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><chNFe>15260936275163000124550020000000011794431341</chNFe><vNF>476.00</vNF></resNFe>"#;
+        assert!(!parece_xml_nfe(res));
+        assert!(eh_resumo_nfe(res));
+        assert!(ler_nfe_xml(res).unwrap_err().to_string().contains("só o resumo"));
+        assert!(!parece_xml_nfe(r#"<?xml version="1.0"?><erro><mensagem>nao encontrado</mensagem></erro>"#));
+        assert!(parece_xml_nfe(NFE));
+        assert!(parece_xml_nfe(&NFE.replace("<infNFe", "<nfe:infNFe")));
+    }
+
+    #[test]
+    fn arquivo_com_bom_latin1_e_utf16() {
+        let latin1 = NFE.replace("GELO 5KG", "GELO AÇAÍ");
+        let bytes: Vec<u8> = latin1.chars().map(|c| c as u32 as u8).collect();
+        let n = ler_nfe_xml(&texto_do_xml(&bytes)).unwrap();
+        assert_eq!(n.itens[1].nome, "GELO AÇAÍ");
+
+        let com_bom = [b"\xEF\xBB\xBF".as_slice(), NFE.as_bytes()].concat();
+        assert_eq!(ler_nfe_xml(&texto_do_xml(&com_bom)).unwrap().itens.len(), 2);
+        assert_eq!(ler_nfe_xml(&format!("\u{feff}{NFE}")).unwrap().itens.len(), 2);
+
+        let mut utf16 = vec![0xFF, 0xFE];
+        utf16.extend(NFE.encode_utf16().flat_map(u16::to_le_bytes));
+        assert_eq!(ler_nfe_xml(&texto_do_xml(&utf16)).unwrap().itens.len(), 2);
+    }
+
+    #[test]
+    fn e_comercial_solto_nao_derruba_a_nota() {
+        let n = ler_nfe_xml(&NFE.replace("CERVEJA LATA 350ML", "CERVEJA P&B&nbsp;350ML")).unwrap();
+        assert_eq!(n.itens[0].nome, "CERVEJA P&B&nbsp;350ML");
+        assert_eq!(n.itens.len(), 2);
+        assert_eq!(n.valor_total, 476.0);
     }
 }

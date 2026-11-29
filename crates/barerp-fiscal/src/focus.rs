@@ -646,7 +646,7 @@ impl FocusClient {
         if let Some(r) = json.filter(RespostaFocus::ok) {
             if let Some(caminho) = texto(&r.corpo, "caminho_xml_nota_fiscal") {
                 if let Ok(arquivo) = self.baixar(&caminho).await {
-                    let t = String::from_utf8_lossy(&arquivo.bytes).into_owned();
+                    let t = crate::xml::texto_do_xml(&arquivo.bytes);
                     if parece_xml_nfe(&t) {
                         return Some(XmlRecebida { xml: Some(t), dados: Some(r.corpo) });
                     }
